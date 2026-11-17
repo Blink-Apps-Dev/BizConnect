@@ -1,0 +1,275 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Base ---------- */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #0F172A;
+  background: transparent;
+  overflow-x: hidden;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6, .font-display {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: rgba(79, 70, 229, 0.18);
+}
+
+/* ---------- Ambient gradient mesh — contained in a z-index -1 layer,
+   the ONLY place blur exists, always far behind sharp surfaces ---------- */
+.ambient-root {
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+.ambient-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(79, 70, 229, 0.14) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 0%, rgba(16, 185, 129, 0.10) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 100%, rgba(37, 99, 235, 0.12) 0%, transparent 55%),
+    linear-gradient(160deg, #EEF2FF 0%, #F1F5F9 45%, #ECFDF5 100%);
+}
+
+/* Drifting color fields — soft radial GRADIENTS, no filter blur at all */
+.ambient-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: none;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.ambient-blob-1 {
+  width: 52vw;
+  height: 52vw;
+  min-width: 560px;
+  min-height: 560px;
+  left: -22vw;
+  top: -18vh;
+  background: radial-gradient(circle at 35% 35%, rgba(79, 70, 229, 0.40), rgba(79, 70, 229, 0) 70%);
+  animation: blob-drift-1 28s ease-in-out infinite alternate;
+}
+
+.ambient-blob-2 {
+  width: 44vw;
+  height: 44vw;
+  min-width: 460px;
+  min-height: 460px;
+  right: -18vw;
+  top: 6vh;
+  background: radial-gradient(circle at 60% 40%, rgba(124, 58, 237, 0.32), rgba(124, 58, 237, 0) 70%);
+  animation: blob-drift-2 34s ease-in-out infinite alternate;
+}
+
+.ambient-blob-3 {
+  width: 40vw;
+  height: 40vw;
+  min-width: 420px;
+  min-height: 420px;
+  left: 24vw;
+  bottom: -20vh;
+  background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0) 70%);
+  animation: blob-drift-3 40s ease-in-out infinite alternate;
+}
+
+.ambient-blob-4 {
+  width: 32vw;
+  height: 32vw;
+  min-width: 340px;
+  min-height: 340px;
+  right: 20vw;
+  bottom: -8vh;
+  background: radial-gradient(circle at 50% 50%, rgba(56, 130, 246, 0.20), rgba(56, 130, 246, 0) 70%);
+  animation: blob-drift-2 48s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes blob-drift-1 {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(10vw, 8vh) scale(1.15) rotate(18deg); }
+  100% { transform: translate(5vw, 15vh) scale(0.95) rotate(-12deg); }
+}
+
+@keyframes blob-drift-2 {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-11vw, 10vh) scale(1.18); }
+  100% { transform: translate(-6vw, -5vh) scale(0.92); }
+}
+
+@keyframes blob-drift-3 {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(-9vw, -9vh) scale(1.12) rotate(-14deg); }
+  100% { transform: translate(7vw, -4vh) scale(0.9) rotate(10deg); }
+}
+
+/* Subtle moving light sheen across the background */
+.ambient-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0) 25%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  background-size: 280% 100%;
+  animation: sheen-sweep 18s linear infinite;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  opacity: 0.5;
+}
+
+@keyframes sheen-sweep {
+  0% { background-position: 140% 0; }
+  100% { background-position: -140% 0; }
+}
+
+/* Logo ambient glow — gradient halo only, zero filter blur */
+.logo-glow {
+  position: relative;
+}
+
+.logo-glow::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 16px;
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.30), rgba(79, 70, 229, 0) 70%);
+  filter: none;
+  animation: logo-pulse 3.4s ease-in-out infinite;
+  z-index: -1;
+  transform-origin: center;
+}
+
+@keyframes logo-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.10); }
+}
+
+/* ---------- ZERO BLUR / SHARP SURFACES ---------- */
+.surface-card {
+  background: #FAFAFC;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.surface-panel {
+  background: #FAFAFC;
+  background: #FFFFFF;
+}
+
+.surface-header {
+  background: #FAFAFC;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.surface-overlay {
+  background: rgba(15, 23, 42, 0.55);
+  /* NO backdrop-blur — sharp overlay */
+}
+
+/* Image-ready utilities */
+.img-cover {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+
+.img-aspect-square {
+  aspect-ratio: 1 / 1;
+}
+
+.img-avatar {
+  object-fit: cover;
+  border-radius: 9999px;
+}
+
+/* Keep text razor sharp over ambient */
+.ambient-root,
+.ambient-root * {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Reduced motion: freeze ambience for users who ask for it ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ambient-blob,
+  .ambient-sheen,
+  .logo-glow::before {
+    animation: none !important;
+  }
+}
+
+/* ---------- Scrollbars ---------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+  border: 2px solid #EEF2FF;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ---------- Color tokens ---------- */
+.gradient-text-brand {
+  background: linear-gradient(120deg, #4F46E5 0%, #7C3AED 55%, #10B981 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gradient-text-pro {
+  background: linear-gradient(120deg, #4F46E5 0%, #7C3AED 60%, #D946EF 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ---------- Motion helpers ---------- */
+.fade-up {
+  animation: fade-up 0.35s ease-out both;
+}
+
+@keyframes fade-up {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}

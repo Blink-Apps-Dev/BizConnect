@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { Providers } from "./Providers";
+
+export const metadata: Metadata = {
+  title: "BizConnect — Social Commerce for Builders & Businesses",
+  description:
+    "Sleek social-commerce platform for business owners, creators and developers: Feed, Marketplace, AI Hub, Chat, Orgs, and Profile — with a dynamic ambient background and sharp high-contrast UI.",
+  icons: {
+    icon: [
+      {
+        url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234F46E5'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' font-size='18' font-weight='800' font-family='system-ui' fill='%23fff'%3EB%3C/text%3E%3C/svg%3E",
+        type: "image/svg+xml",
+      },
+    ],
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className="scroll-smooth">
+      <body className="antialiased">
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}
