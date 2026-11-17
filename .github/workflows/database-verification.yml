@@ -1,0 +1,70 @@
+name: Database and application verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    name: Supabase database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js for the Supabase CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Verify Docker is available
+        run: docker info
+
+      - name: Verify pinned Supabase CLI version
+        run: npx --yes supabase@3.1.0 --version
+
+      - name: Start a fresh local Supabase stack
+        run: npx --yes supabase@3.1.0 start --yes --exclude studio
+
+      - name: Apply all migrations to a clean database
+        run: npx --yes supabase@3.1.0 db reset --yes --no-seed
+
+      - name: Run the three pgTAP suites
+        run: npx --yes supabase@3.1.0 test db
+
+      - name: Stop the local Supabase stack
+        if: always()
+        run: npx --yes supabase@3.1.0 stop --no-backup || true
+
+  application:
+    name: Application tests and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked application dependencies
+        run: npm ci
+
+      - name: Run application tests
+        run: npm test
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
