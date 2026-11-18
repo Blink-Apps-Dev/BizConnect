@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "./Providers";
+import { parseAuthMode } from "@/lib/supabase/config";
+
+// Read once on the server: "local" (default) keeps the shipped demo, while
+// "supabase" activates the real email/password flow.
+const AUTH_MODE = parseAuthMode(process.env.AUTH_MODE);
 
 export const metadata: Metadata = {
   title: "BizConnect — Social Commerce for Builders & Businesses",
@@ -24,7 +29,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="scroll-smooth">
       <body className="antialiased">
-        <Providers>{children}</Providers>
+        <Providers authMode={AUTH_MODE}>{children}</Providers>
       </body>
     </html>
   );

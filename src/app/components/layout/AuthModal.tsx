@@ -1,17 +1,68 @@
 "use client";
 
-import React, { useState } from "react";
-import { Mail, Globe, Zap, Check } from "lucide-react";
+/**
+ * M10.2B.2 — authentication dialog.
+ *
+ * In `supabase` mode this is the real email/password form: it calls the auth
+ * endpoints through `useAuth`, shows field and form errors, and never pretends
+ * a provider sign-in succeeded.
+ *
+ * In `local` mode the shipped demo is preserved: the persona switcher remains
+ * the way to explore the app, and no request is made. The former fake magic
+ * link and fake Google button were removed because they imitated real
+ * sign-in without performing it.
+ */
+
+import React, { useEffect, useId, useState } from "react";
+import { AlertCircle, Check, Eye, EyeOff, Mail, ShieldCheck, Zap } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { Avatar, Button, TextInput } from "@/components/ui";
+import { Avatar, Button } from "@/components/ui";
 import { PERSONAS, useApp } from "@/app/context/AppContext";
+import { useAuth } from "@/app/context/AuthContext";
 import { cn } from "@/lib/utils";
+import {
+  PASSWORD_MIN_LENGTH,
+  validateCredentials,
+  type AuthField,
+} from "@/lib/auth/validation";
+
+type AuthMode = "signin" | "signup";
+
+interface Feedback {
+  tone: "error" | "info";
+  message: string;
+}
+
+const INPUT_CLASS =
+  "w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5]";
 
 export function AuthModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { switchPersona, reOpenOnboarding } = useApp();
+  const auth = useAuth();
+
+  const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<AuthField, string>>>({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const emailId = useId();
+  const passwordId = useId();
+  const feedbackId = useId();
+
+  const isSupabase = auth.authMode === "supabase";
+
+  useEffect(() => {
+    if (isOpen) return;
+    setFeedback(null);
+    setFieldErrors({});
+    setSubmitting(false);
+    setPassword("");
+    setShowPassword(false);
+  }, [isOpen]);
 
   const applyPersona = (id: string) => {
     setPicked(id);
@@ -19,104 +70,276 @@ export function AuthModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
   };
 
   const handleClose = () => {
-    setSent(false);
+    setFeedback(null);
+    setFieldErrors({});
+    setPassword("");
     setEmail("");
     onClose();
   };
 
+  const switchMode = (next: AuthMode) => {
+    setMode(next);
+    setFeedback(null);
+    setFieldErrors({});
+    setPassword("");
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFeedback(null);
+    setFieldErrors({});
+
+    const validation = validateCredentials({ email, password });
+    if (!validation.ok) {
+      setFieldErrors(
+        Object.fromEntries(validation.errors.map((error) => [error.field, error.message])),
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    const result =
+      mode === "signup"
+        ? await auth.signUp({ email, password })
+        : await auth.signIn({ email, password });
+    setSubmitting(false);
+
+    if (!result.ok) {
+      if (result.fields) {
+        setFieldErrors(
+          Object.fromEntries(result.fields.map((field) => [field.field as AuthField, field.message])),
+        );
+      }
+      setFeedback({ tone: "error", message: result.message ?? "Something went wrong. Please try again." });
+      return;
+    }
+
+    if (result.status === "confirmation_required") {
+      setFeedback({
+        tone: "info",
+        message:
+          result.message ??
+          "Check your inbox to confirm your email address, then sign in.",
+      });
+      setMode("signin");
+      setPassword("");
+      return;
+    }
+
+    setEmail("");
+    setPassword("");
+    onClose();
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Local demo (AUTH_MODE=local)                                        */
+  /* ------------------------------------------------------------------ */
+
+  if (!isSupabase) {
+    return (
+      <Modal isOpen={isOpen} onClose={handleClose} className="max-w-md">
+        <div className="p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-[#0F172A] tracking-tight">
+            Sign in to BizConnect
+          </h2>
+          <p className="text-sm text-[#64748B] mt-1 mb-6">
+            Demo mode — choose a persona to explore BizConnect locally. Nothing
+            leaves your browser.
+          </p>
+
+          <div className="space-y-2">
+            {PERSONAS.map((persona) => (
+              <button
+                key={persona.id}
+                type="button"
+                onClick={() => applyPersona(persona.id)}
+                className={cn(
+                  "w-full flex items-center gap-3 rounded-xl border-2 p-3 text-left transition-all",
+                  picked === persona.id
+                    ? "border-[#4F46E5] bg-[#EEF2FF]"
+                    : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
+                )}
+              >
+                <Avatar name={persona.name} src={persona.avatar} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-[#0F172A] truncate">{persona.name}</p>
+                  <p className="text-xs text-[#64748B] truncate">
+                    {persona.roleLabel} · {persona.handle}
+                  </p>
+                </div>
+                {picked === persona.id && <Check className="w-4 h-4 text-[#4F46E5] shrink-0" />}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 mt-6">
+            <button
+              type="button"
+              onClick={() => {
+                handleClose();
+                reOpenOnboarding();
+              }}
+              className="text-xs font-semibold text-[#4F46E5] hover:underline"
+            >
+              Redo onboarding quiz
+            </button>
+            <Button variant="emerald" onClick={handleClose}>
+              <Zap className="w-4 h-4" /> Done
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Real Supabase email/password flow                                   */
+  /* ------------------------------------------------------------------ */
+
   return (
     <Modal isOpen={isOpen} onClose={handleClose} className="max-w-md">
       <div className="p-6 sm:p-8">
-        <h2 className="text-xl font-bold text-[#0F172A] tracking-tight">Sign in to BizConnect</h2>
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+          <ShieldCheck className="w-4 h-4" />
+          Secure account
+        </div>
+        <h2 className="text-xl font-bold text-[#0F172A] tracking-tight mt-2">
+          {mode === "signin" ? "Sign in to BizConnect" : "Create your BizConnect account"}
+        </h2>
         <p className="text-sm text-[#64748B] mt-1 mb-6">
-          Mock authentication — nothing leaves your browser.
+          {mode === "signin"
+            ? "Use the email and password you registered with."
+            : "One account for your personal profile and your businesses."}
         </p>
 
-        {/* Email */}
-        <div className="space-y-3">
-          {sent ? (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857]">
-              <Check className="w-4 h-4" /> Magic link sent to {email} (demo)
-            </div>
-          ) : (
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (email.trim()) setSent(true);
-              }}
-            >
-              <TextInput
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@business.com"
+        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+          <div className="space-y-1">
+            <label htmlFor={emailId} className="text-xs font-semibold text-[#334155]">
+              Email address
+            </label>
+            <div className="relative">
+              <Mail
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94A3B8]"
               />
-              <Button type="submit" disabled={!email.trim()}>
-                <Mail className="w-4 h-4" /> Sign in
-              </Button>
-            </form>
-          )}
+              <input
+                id={emailId}
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@business.com"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? `${emailId}-error` : undefined}
+                className={cn(
+                  INPUT_CLASS,
+                  "pl-9",
+                  fieldErrors.email && "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/25",
+                )}
+              />
+            </div>
+            {fieldErrors.email && (
+              <p id={`${emailId}-error`} className="text-xs text-[#EF4444]">
+                {fieldErrors.email}
+              </p>
+            )}
+          </div>
 
-          <Button
-            variant="secondary"
-            className="w-full"
-            onClick={() => {
-              setSent(true);
-              setEmail("demo@gmail.com");
-            }}
-          >
-            <Globe className="w-4 h-4" /> Continue with Google
-          </Button>
-        </div>
+          <div className="space-y-1">
+            <label htmlFor={passwordId} className="text-xs font-semibold text-[#334155]">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id={passwordId}
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                required
+                minLength={PASSWORD_MIN_LENGTH}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={
+                  fieldErrors.password ? `${passwordId}-error` : `${passwordId}-hint`
+                }
+                className={cn(
+                  INPUT_CLASS,
+                  "pr-11",
+                  fieldErrors.password && "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/25",
+                )}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            {fieldErrors.password ? (
+              <p id={`${passwordId}-error`} className="text-xs text-[#EF4444]">
+                {fieldErrors.password}
+              </p>
+            ) : (
+              <p id={`${passwordId}-hint`} className="text-xs text-[#94A3B8]">
+                At least {PASSWORD_MIN_LENGTH} characters.
+              </p>
+            )}
+          </div>
 
-        <div className="flex items-center gap-3 my-6">
-          <span className="h-px flex-1 bg-[#E2E8F0]" />
-          <span className="text-[10px] font-black uppercase tracking-wider text-[#94A3B8]">
-            Quick Demo Switcher
-          </span>
-          <span className="h-px flex-1 bg-[#E2E8F0]" />
-        </div>
-
-        {/* Personas */}
-        <div className="space-y-2">
-          {PERSONAS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => applyPersona(p.id)}
-              className={cn(
-                "w-full flex items-center gap-3 rounded-xl border-2 p-3 text-left transition-all",
-                picked === p.id
-                  ? "border-[#4F46E5] bg-[#EEF2FF]"
-                  : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]"
-              )}
-            >
-              <Avatar name={p.name} src={p.avatar} size="sm" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-[#0F172A] truncate">{p.name}</p>
-                <p className="text-xs text-[#64748B] truncate">
-                  {p.roleLabel} · {p.handle}
-                </p>
+          <div aria-live="polite" id={feedbackId}>
+            {feedback && (
+              <div
+                role={feedback.tone === "error" ? "alert" : "status"}
+                className={cn(
+                  "flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm",
+                  feedback.tone === "error"
+                    ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
+                    : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]",
+                )}
+              >
+                {feedback.tone === "error" ? (
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Check className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{feedback.message}</span>
               </div>
-              {picked === p.id && <Check className="w-4 h-4 text-[#4F46E5] shrink-0" />}
-            </button>
-          ))}
-        </div>
+            )}
+          </div>
 
-        <div className="flex items-center justify-between gap-3 mt-6">
-          <button
-            onClick={() => {
-              handleClose();
-              reOpenOnboarding();
-            }}
-            className="text-xs font-semibold text-[#4F46E5] hover:underline"
-          >
-            Redo onboarding quiz
-          </button>
-          <Button variant="emerald" onClick={handleClose}>
-            <Zap className="w-4 h-4" /> Done
+          <Button type="submit" className="w-full" loading={submitting} disabled={submitting}>
+            {submitting
+              ? mode === "signin"
+                ? "Signing in…"
+                : "Creating account…"
+              : mode === "signin"
+                ? "Sign in"
+                : "Create account"}
           </Button>
-        </div>
+        </form>
+
+        <p className="text-sm text-[#64748B] mt-5 text-center">
+          {mode === "signin" ? "New to BizConnect?" : "Already have an account?"}{" "}
+          <button
+            type="button"
+            onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}
+            className="font-semibold text-[#4F46E5] hover:underline"
+          >
+            {mode === "signin" ? "Create an account" : "Sign in"}
+          </button>
+        </p>
       </div>
     </Modal>
   );

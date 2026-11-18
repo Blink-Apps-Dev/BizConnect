@@ -14,6 +14,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { useApp, type ViewId } from "@/app/context/AppContext";
+import { useAuth } from "@/app/context/AuthContext";
 import { useWorkspace } from "@/lib/workspace/store";
 import { activeLeadCount, inboxCounts } from "@/lib/workspace/selectors";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,9 @@ const NAV: { id: ViewId; label: string; icon: typeof Home }[] = [
 ];
 
 export function Sidebar() {
-  const { activeView, setActiveView, currentPersona, isStoreAccount } = useApp();
+  const { activeView, setActiveView, currentPersona, isStoreAccount, setAuthOpen } =
+    useApp();
+  const { user, signOut } = useAuth();
   const { state, unreadNotifications } = useWorkspace();
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -114,23 +117,41 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Account Switcher */}
+      {/* Account: opens the auth dialog, and signs out a real session */}
       <div className="px-3 pb-4 border-t border-slate-100 pt-3">
-        <div className="flex items-center gap-2.5 px-3 py-2">
+        <button
+          type="button"
+          onClick={() => setAuthOpen(true)}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-50 transition-colors text-left"
+          aria-label={user ? `Account for ${user.email ?? "signed-in user"}` : "Sign in"}
+        >
           <Avatar
-            name={currentPersona.name}
-            src={currentPersona.avatar ?? null}
+            name={user?.displayName ?? user?.email ?? currentPersona.name}
+            src={user ? null : currentPersona.avatar ?? null}
             size="sm"
           />
           <div className="min-w-0">
             <p className="text-sm font-medium text-[#0F172A] truncate">
-              {currentPersona.name}
+              {user?.displayName ?? user?.email ?? currentPersona.name}
             </p>
             <p className="text-xs text-slate-500 truncate">
-              {isStoreAccount ? "Store Account" : currentPersona.roleLabel}
+              {user
+                ? "Signed in"
+                : isStoreAccount
+                  ? "Store Account"
+                  : currentPersona.roleLabel}
             </p>
           </div>
-        </div>
+        </button>
+        {user && (
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="w-full mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-[#0F172A] transition-colors text-left"
+          >
+            Sign out
+          </button>
+        )}
       </div>
     </aside>
   );

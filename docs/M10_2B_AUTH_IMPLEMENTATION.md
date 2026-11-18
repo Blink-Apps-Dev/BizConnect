@@ -1,8 +1,11 @@
-# M10.2B.1 — Secure Supabase SSR Foundation
+# M10.2B — Secure Supabase Auth Foundation and Real Credentials
 
-Status: implemented, tested, not deployed. Nothing in this milestone talks to the
-hosted Supabase project, and the existing localStorage demo still runs exactly as
-before.
+Status: M10.2B.1 (SSR foundation) and M10.2B.2 (signup, login, logout,
+profile initialisation) are implemented and tested locally. Neither milestone
+has been deployed or run against the hosted Supabase project, and the existing
+localStorage demo still runs exactly as before while `AUTH_MODE=local`.
+
+Section 1–11 describe M10.2B.1. Section 12 onward covers M10.2B.2.
 
 ## 1. Installed packages and versions
 
@@ -143,15 +146,18 @@ strictly separate from `server.ts`, and never imported by server code.
 - No signup, login, logout, profile, subscription, business switching or customer
   AI was added.
 
-## 9. What is deliberately not implemented
+## 9. What M10.2B.1 deliberately left unimplemented
 
-- Signup, login, logout, password reset, magic links, OAuth.
-- Route protection, redirects, session-aware UI, user or business claims.
-- Profile creation, tenant membership writes, subscription entitlement reads.
+M10.2B.2 (section 12) now adds signup, login, logout, a session-aware UI and
+profile initialisation. Still not implemented anywhere:
+
+- Password reset, magic links, OAuth providers.
+- Route protection, redirects, business claims or tenant membership writes.
+- Subscription entitlement reads, billing bootstrap, the Free plan seed.
 - Browser Supabase client, realtime, file storage.
 - Any hosted Supabase operation: no `link`, no `db push`, no SQL, no Auth
   settings, no SMTP, no real users, no deployment.
-- The Free subscription seed and any change to the tenancy migrations.
+- Any change to the two committed tenancy migrations (all SQL is additive).
 
 ## 10. Configuring credentials later without committing them
 
@@ -167,9 +173,156 @@ strictly separate from `server.ts`, and never imported by server code.
 5. Verification: `npm test` runs the configuration suite; a secret-shaped key is
    rejected there without ever being printed.
 
-## 11. Verification
+## 11. M10.2B.1 verification (historical)
 
 - `npm test` — 189 tests, 189 pass, 0 fail (156 pre-existing + 33 new).
-- `npm run typecheck` — see the milestone report.
-- `npm run build` — see the milestone report.
+- `npm run typecheck` — exit 0.
+- `npm run build` — exit 0, middleware bundle 95.8 kB.
 - `git diff --check` — no whitespace errors.
+
+M10.2B.2 results are recorded in section 18.
+
+## 12. M10.2B.2 — real signup, login and logout
+
+Status: implemented, tested and committed locally. Not deployed, not linked to
+the hosted project, no migration applied anywhere, no real account created.
+
+### 12.1 Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/auth/signup` | Create an account; returns `201 signed_in` or `202 confirmation_required` |
+| `POST` | `/api/auth/login` | Sign in; returns `200 signed_in` or a generic `401 invalid_credentials` |
+| `POST` | `/api/auth/logout` | Local-scope sign-out; returns `200 signed_out` |
+| `GET` | `/api/me` | Server-verified user summary; `{ "user": null }` when signed out |
+
+Each `route.ts` is three lines of wiring: it builds a fresh cookie-bound client
+through `createSupabaseServerClient()` and `asAuthClient()`, then delegates to a
+pure handler in `src/lib/auth/endpoints.ts`. No logic lives in the route files,
+and every branch below is covered with a fake client.
+
+Responses never contain an access token, refresh token, session object or
+provider payload. All auth responses send `Cache-Control: no-store, max-age=0`
+and `Pragma: no-cache`.
+
+### 12.2 Request hardening
+
+| Risk | Control |
+| --- | --- |
+| Cross-site request forgery | Mutating endpoints require an `Origin` that matches `x-forwarded-host` / `Host` / request host, and `x-forwarded-proto` when present (`403 untrusted_origin`). Supabase cookies are `SameSite=Lax`; the two defences are independent. |
+| Method confusion | Only the documented verb is accepted (`405` with `Allow`) |
+| Non-JSON bodies | `Content-Type` must start with `application/json` (`415`) |
+| Oversized bodies | Declared and actual size capped at 4096 bytes (`413`) |
+| Malformed JSON | `400 invalid_json` |
+| Credential probing | Signup answers a returning address exactly like a new confirmation; every login failure collapses to one generic message |
+| Token exposure | The service layer narrows provider results to `{ id, email, displayName }`; provider errors are never echoed |
+| Unverified identity | `/api/me` uses `auth.getUser()`, which revalidates the token with Supabase; `getSession()` is not used |
+
+Email addresses are trimmed and lower-cased; passwords must be 8–128 characters
+and are never trimmed, normalised, logged or returned.
+
+### 12.3 Session and client architecture
+
+- `src/lib/auth/client-adapter.ts` is the only module that touches
+  `SupabaseClient`. It maps `signUp`, `signInWithPassword`, `signOut({ scope:
+  "local" })`, `getUser`, the `user_profiles` select and the
+  `ensure_user_profile` RPC onto the small `AuthClient` interface in
+  `src/lib/auth/service.ts`.
+- A fresh server client is created per request by the existing
+  `createSupabaseServerClient()`; there is still no module-level or browser
+  Supabase client.
+- `src/app/layout.tsx` resolves `AUTH_MODE` once on the server and passes it to
+  `AuthProvider`, so the client never guesses the mode.
+- In `local` mode the provider fetches nothing and reports anonymous, and every
+  auth endpoint answers `503 auth_not_configured` before constructing a client.
+
+### 12.4 Profile initialisation
+
+New forward-only migration `supabase/migrations/20261117120000_profile_bootstrap.sql`:
+
+- `public.bootstrap_user_profile()` — `SECURITY DEFINER`, `set search_path = ''`,
+  fully qualified `public.user_profiles`, triggered `AFTER INSERT ON
+  auth.users`, inserting `ON CONFLICT (user_id) DO NOTHING`. It runs for every
+  new Auth user, including accounts that still need email confirmation, so the
+  profile exists before the first sign-in. The display name comes from
+  `raw_user_meta_data.display_name`, then the email local part, truncated to the
+  column's 120-character limit.
+- `public.ensure_user_profile()` — the retry/backfill path. It derives the user
+  from `auth.uid()` (never from request input), inserts idempotently and is
+  executable by `authenticated` only. `anon`, `public` and direct grants to
+  `authenticated` on the trigger function are revoked.
+- No billing account, subscription or entitlement is created in this milestone.
+  Signup only produces the personal profile; billing bootstrap remains a later
+  milestone and will need an explicit design because it is currently absent.
+- Database tests in `supabase/tests/004_profile_bootstrap.test.sql` cover trigger
+  creation, display-name derivation, idempotent retries, backfill after a
+  missing row, anonymous rejection and cross-user isolation.
+
+`/api/me` calls `ensure_user_profile` only when the verified user has no profile
+row, then re-reads it — the trigger remains the primary mechanism.
+
+### 12.5 UI and application state
+
+- `AuthModal` now has `Sign in` / `Create account` modes in `AUTH_MODE=supabase`:
+  labelled email and password fields, show/hide password toggle, field-level
+  validation, inline form feedback, loading/disabled submit, link between modes,
+  and confirmation-required guidance. It contains no fake Google or magic-link
+  affordance in either mode.
+- In `local` mode the same modal keeps the persona switcher, so the demo remains
+  reachable, and it never calls an auth endpoint.
+- `AuthProvider` exposes `user`, `loading` (via `status`), `error`, `signIn`,
+  `signUp`, `signOut` and `refresh`, backed by the tested `authReducer`. It keeps
+  only `{ id, email, displayName }` in memory, refreshes from `/api/me` after a
+  reload, keeps the last verified user when a refresh fails, and clears the user
+  after logout. No token is written to localStorage, sessionStorage or a log.
+- The sidebar account block opens the dialog and, for a real session, shows the
+  signed-in identity with a `Sign out` action. The business persona in the demo
+  remains a separate concept from the authenticated account.
+
+### 12.6 Local demo preservation
+
+- `AUTH_MODE` still defaults to `local`; unknown values fall back to `local`.
+- No request is made and no client is constructed in local mode.
+- `AppContext`, its `bizconnect.state.v1` storage key, the workspace store and all
+  pre-existing views are unchanged. The only UI behaviour change is that the
+  demo's fake Google/magic-link buttons were replaced by the real persona
+  switcher, as required by the milestone's no-fake-sign-in rule.
+
+### 12.7 Tests added
+
+47 tests in `tests/auth-flow.test.ts`, plus a scoped adjustment to the pre-existing
+client-boundary scan in `tests/auth.test.ts` so it excludes server Route Handlers
+under `src/app/api` (the boundary it asserts is the Client Component tree).
+
+Coverage: valid/invalid signup input, email normalisation, exact minimum
+password, incorrect/oversized types, duplicate signup suppression, confirmation
+required, rate limiting, generic login failure, logout success/failure, `/api/me`
+anonymous/authenticated/backfill, endpoint guards (method, origin, content type,
+size), missing and incomplete configuration, unavailable client, token
+non-leakage, profile trigger/backfill/isolation migration assertions, route
+wiring, client/server import boundary, absence of browser token storage, and the
+auth reducer's loading/signed-in/failed/signed-out transitions.
+
+### 12.8 Verification (run in this workspace)
+
+| Command | Result |
+| --- | --- |
+| `npm test` | exit 0 — 236 tests, 236 pass, 0 fail (189 pre-existing + 47 new) |
+| `npm run typecheck` | exit 0 |
+| `npm run build` | exit 0 — `/api/auth/login`, `/api/auth/logout`, `/api/auth/signup`, `/api/me` build as dynamic routes; middleware 95.8 kB |
+| `git diff --check` | clean |
+
+### 12.9 Limitations
+
+- No Docker and no hosted Supabase access in this environment: the pgTAP suites
+  (including the new `004_profile_bootstrap.test.sql`) and any live
+  signup/login/refresh round trip were **not executed**. They are prepared for
+  CI, which starts a local stack and runs `supabase test db`.
+- Email confirmation links use the project's configured Site URL; no auth
+  callback route is added in this milestone.
+- `AUTH_MODE` is read when the layout is compiled/served, so changing it needs a
+  dev-server restart or a rebuild.
+- Rate limiting and password-strength policy remain Supabase Auth's
+  responsibility; application-side limits are not duplicated.
+- No password reset, email change, OAuth, route protection, business creation or
+  billing bootstrap.

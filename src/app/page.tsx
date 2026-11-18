@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useApp, BG_THEMES } from "@/app/context/AppContext";
 import { Sidebar } from "@/app/components/layout/Sidebar";
@@ -35,8 +35,7 @@ const VIEWS = {
 } as const;
 
 export default function BizConnectPage() {
-  const { onboardingDone, activeView } = useApp();
-  const [showAuth, setShowAuth] = useState(false);
+  const { onboardingDone, activeView, authOpen, setAuthOpen } = useApp();
   const bgRef = useRef<HTMLDivElement>(null);
 
   /* Smoothly transition background gradient on tab change */
@@ -83,7 +82,7 @@ export default function BizConnectPage() {
 
       {/* Modals */}
       {!onboardingDone && <OnboardingModal />}
-      <AuthModal isOpen={showAuth} onClose={() => setShowAuth(false)} />
+      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }

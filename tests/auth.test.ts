@@ -104,11 +104,15 @@ function readSource(relative: string): string {
 }
 
 function appSources(): { relative: string; source: string }[] {
+  // `src/app/api` holds server Route Handlers, which legitimately use the
+  // server client; the boundary being asserted is the Client Component tree.
   return ["src/app", "src/components"].flatMap((root) =>
-    walk(path.join(REPO_ROOT, root)).map((file) => ({
-      relative: path.relative(REPO_ROOT, file).split(path.sep).join("/"),
-      source: fs.readFileSync(file, "utf8"),
-    })),
+    walk(path.join(REPO_ROOT, root))
+      .filter((file) => !path.relative(REPO_ROOT, file).split(path.sep).join("/").startsWith("src/app/api/"))
+      .map((file) => ({
+        relative: path.relative(REPO_ROOT, file).split(path.sep).join("/"),
+        source: fs.readFileSync(file, "utf8"),
+      })),
   );
 }
 
