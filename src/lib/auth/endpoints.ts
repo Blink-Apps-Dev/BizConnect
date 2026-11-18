@@ -239,6 +239,8 @@ export async function handleMe(
           email: current.user.email,
           displayName:
             current.user.displayName ?? deriveDisplayName(current.user.email ?? ""),
+          // Read-only account age for the settings page; null when unknown.
+          createdAt: current.profile?.created_at ?? null,
         },
       },
       200,

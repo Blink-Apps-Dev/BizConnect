@@ -15,6 +15,8 @@ export interface AuthUserSummary {
   id: string;
   email: string | null;
   displayName: string | null;
+  /** ISO timestamp of the personal profile row, when the server supplied it. */
+  createdAt?: string | null;
 }
 
 export interface AuthState {
@@ -34,6 +36,7 @@ export type AuthEvent =
   | { type: "resolved"; user: AuthUserSummary | null }
   | { type: "failed"; message: string }
   | { type: "reported"; message: string }
+  | { type: "profile_updated"; displayName: string }
   | { type: "dismiss_error" }
   | { type: "signed_out" };
 
@@ -58,6 +61,13 @@ export function authReducer(state: AuthState, event: AuthEvent): AuthState {
     case "reported":
       // A form-level error (wrong password, unavailable service) with no state change.
       return { ...state, error: event.message };
+
+    case "profile_updated":
+      // Only an already-authenticated user can have a profile to update; a
+      // stray event must not create an identity out of nothing.
+      return state.user
+        ? { ...state, user: { ...state.user, displayName: event.displayName } }
+        : state;
 
     case "dismiss_error":
       return {

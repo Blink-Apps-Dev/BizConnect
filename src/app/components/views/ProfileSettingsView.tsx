@@ -25,6 +25,7 @@ import { useApp, type Role, formatHours } from "@/app/context/AppContext";
 import { useWorkspace } from "@/lib/workspace/store";
 import { cn } from "@/lib/utils";
 import { Card, Button, Badge } from "@/components/ui";
+import { AccountSettingsCard } from "@/app/components/account/AccountSettingsCard";
 import { PLANS, PLAN_ORDER } from "@/lib/billing/plans";
 
 const ROLES: { value: Role; label: string; icon: typeof Store; desc: string }[] = [
@@ -84,6 +85,23 @@ export function ProfileSettingsView() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+      {/* Real personal account. Renders a clear demo notice in local mode. */}
+      <AccountSettingsCard />
+
+      {/* Boundary between account data and demo-only workspace settings */}
+      <div className="pt-1">
+        <div className="flex items-center gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500">
+            Demo workspace settings
+          </p>
+          <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
+        </div>
+        <p className="text-[11px] text-slate-500 mt-1">
+          The role, hours, tier and payment controls below are demo previews.
+          They stay in this browser and never change your account.
+        </p>
+      </div>
+
       {/* Profile Card */}
       <Card className="p-6">
         <div className="flex items-start gap-4 mb-5">

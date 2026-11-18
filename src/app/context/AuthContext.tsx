@@ -34,6 +34,8 @@ import { normaliseEmail, validateCredentials } from "@/lib/auth/validation";
 
 export const MOCK_AUTH_DISABLED_MESSAGE =
   "Authentication is not enabled in demo mode.";
+export const MOCK_PROFILE_DISABLED_MESSAGE =
+  "Profile editing is not available in demo mode.";
 
 export interface AuthActionResult {
   ok: boolean;
@@ -47,6 +49,7 @@ interface AuthContextValue extends AuthState {
   signIn(input: { email: string; password: string }): Promise<AuthActionResult>;
   signUp(input: { email: string; password: string }): Promise<AuthActionResult>;
   signOut(): Promise<AuthActionResult>;
+  updateDisplayName(displayName: string): Promise<AuthActionResult>;
   refresh(): Promise<void>;
   dismissError(): void;
 }
@@ -72,6 +75,7 @@ function readUser(payload: unknown): AuthUserSummary | null {
     id: user.id,
     email: typeof user.email === "string" ? user.email : null,
     displayName: typeof user.displayName === "string" ? user.displayName : null,
+    createdAt: typeof user.createdAt === "string" ? user.createdAt : null,
   };
 }
 
@@ -252,6 +256,53 @@ export function AuthProvider({
     [authMode],
   );
 
+  /**
+   * Saves the display name through the authenticated profile endpoint. The
+   * server derives the row identity from the session, so only the new name is
+   * sent. Nothing is written to local or session storage.
+   */
+  const updateDisplayName = useCallback(
+    async (displayName: string): Promise<AuthActionResult> => {
+      if (authMode !== "supabase") {
+        return { ok: false, message: MOCK_PROFILE_DISABLED_MESSAGE };
+      }
+
+      try {
+        const response = await fetch("/api/profile", {
+          method: "PATCH",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ displayName }),
+        });
+        const payload: unknown = await response.json().catch(() => null);
+
+        if (response.ok) {
+          const profile = readJson(readJson(payload)?.profile);
+          const saved =
+            typeof profile?.displayName === "string" ? profile.displayName : null;
+          if (saved !== null) {
+            dispatch({ type: "profile_updated", displayName: saved });
+            return { ok: true, message: "Display name saved." };
+          }
+        }
+
+        if (response.status === 401) {
+          dispatch({ type: "resolved", user: null });
+        }
+
+        const error = readError(payload);
+        const message = error?.message ?? GENERIC_ERROR;
+        dispatch({ type: "reported", message });
+        return { ok: false, message, fields: error?.fields };
+      } catch {
+        dispatch({ type: "reported", message: GENERIC_ERROR });
+        return { ok: false, message: GENERIC_ERROR };
+      }
+    },
+    [authMode],
+  );
+
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
     if (authMode !== "supabase") {
       dispatch({ type: "signed_out" });
@@ -283,10 +334,11 @@ export function AuthProvider({
       signIn,
       signUp,
       signOut,
+      updateDisplayName,
       refresh,
       dismissError: () => dispatch({ type: "dismiss_error" }),
     }),
-    [state, authMode, signIn, signUp, signOut, refresh],
+    [state, authMode, signIn, signUp, signOut, updateDisplayName, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

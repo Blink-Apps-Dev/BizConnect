@@ -1,13 +1,14 @@
 # M10.2B — Secure Supabase Auth Foundation and Real Credentials
 
 Status: M10.2B.1 (SSR foundation), M10.2B.2 (signup, login, logout, profile
-initialisation) and M10.2B.3 (session lifecycle, protected routes, gated
-application) are implemented and tested locally. No milestone has been deployed
+initialisation), M10.2B.3 (session lifecycle, protected routes, gated
+application) and M10.2B.4 (personal profile and account settings) are
+implemented and tested locally. No milestone has been deployed
 or run against the hosted Supabase project, and the existing localStorage demo
 still runs exactly as before while `AUTH_MODE=local`.
 
 Section 1–11 describe M10.2B.1. Section 12 covers M10.2B.2. Section 13 covers
-M10.2B.3.
+M10.2B.3. Section 14 covers M10.2B.4.
 
 ## 1. Installed packages and versions
 
@@ -495,3 +496,187 @@ Existing suites updated deliberately, not weakened:
   application-level throttle.
 - `AUTH_MODE` is read at build/serve time, so switching modes needs a restart.
 - No password reset, email callback, OAuth, business creation, billing or MFA.
+
+## 14. M10.2B.4 — personal profile and account settings
+
+Status: implemented and tested locally. No hosted Supabase project, migration or
+credential was touched, and nothing was deployed.
+
+### 14.1 Scope
+
+This milestone covers the signed-in user's **personal account only**. It does
+not implement business settings, business membership, business creation,
+billing, subscriptions, OAuth, password reset or email-confirmation callbacks.
+
+### 14.2 What the real schema supports
+
+`public.user_profiles` (committed in `20261116160000_identity_tenancy.sql`, with
+initialisation added by `20261117120000_profile_bootstrap.sql`) has:
+
+| Column | Type / rule | Used here |
+| --- | --- | --- |
+| `user_id` | uuid primary key → `auth.users`, cascade delete | Read-only; always from the verified session |
+| `display_name` | `text not null default ''`, `char_length ≤ 120` | **Editable** |
+| `avatar_url` | `text`, nullable | Not exposed — no storage bucket, policy or upload flow exists |
+| `handle` | `text`, nullable, `^[a-z0-9][a-z0-9._-]{1,49}$`, unique on `lower(handle)` | Not exposed — needs its own availability/uniqueness flow |
+| `locale` | `text not null default 'en-IN'`, 2–20 chars | Read-only in the payload; not editable yet |
+| `created_at` | `timestamptz not null default now()` | Shown read-only as "Member since" |
+| `updated_at` | `timestamptz`, maintained by `set_updated_at` trigger | Returned to the owner only |
+
+Existing authorization, relied on unchanged:
+
+- RLS on `user_profiles`: select/insert/update policies all require
+  `user_id = auth.uid()`; there is no delete policy and no anon policy.
+- Column grants for `authenticated`: `select` on the table, `insert (user_id,
+  display_name, avatar_url, handle, locale)` and `update (display_name,
+  avatar_url, handle, locale)`.
+- `ensure_user_profile()` is `security definer` with an empty `search_path`, uses
+  `auth.uid()` and takes no arguments.
+
+No migration was added. A field that the schema could not persist was not
+invented as client-only state.
+
+### 14.3 Server architecture
+
+| File | Responsibility |
+| --- | --- |
+| `src/lib/profile/validation.ts` | Pure display-name rules and the mass-assignment allow-list |
+| `src/lib/profile/service.ts` | Pure `ProfileStore` service: load with backfill, save with one retry |
+| `src/lib/profile/endpoints.ts` | `handleProfile()` — method, origin, content-type, size, auth, response shape |
+| `src/lib/profile/client-adapter.ts` | Narrow Supabase adapter; `.eq("user_id", userId)` plus RLS |
+| `src/app/api/profile/route.ts` | `GET` / `PATCH` wiring with `dynamic = "force-dynamic"` |
+
+`GET /api/profile` and `PATCH /api/profile` behave as follows:
+
+| Condition | Status | Body |
+| --- | --- | --- |
+| Signed-in, row present | 200 | `{ profile: { displayName, handle, locale, createdAt, updatedAt } }` |
+| Signed-in, row missing | 200 after one `ensure_user_profile()` backfill | empty profile when the row is still absent |
+| No session | 401 | `unauthenticated`, "Sign in to continue." |
+| Provider unreachable | 503 | `auth_unavailable` |
+| Store failure | 503 | `profile_unavailable` |
+| `AUTH_MODE=local` | 503 | `auth_not_configured` |
+| Method not GET/PATCH | 405 | `Allow: GET, PATCH` |
+| `PATCH` cross-origin | 403 | `untrusted_origin` |
+| `PATCH` not JSON | 415 | `unsupported_media_type` |
+| `PATCH` body > 1 KiB | 413 | `payload_too_large` |
+| `PATCH` malformed JSON | 400 | `invalid_json` |
+| `PATCH` unknown field | 422 | `unsupported_field`, "Only your display name can be changed here." |
+| `PATCH` invalid name | 422 | `invalid_input` with `fields[displayName]` |
+
+Hardening rules:
+
+- Identity always comes from `getVerifiedUser()`, which revalidates the token.
+  The store is called with `current.user.id`; no id in the request body is ever
+  read, and any id/email/role/handle/avatar key causes a 422 instead of a silent
+  drop.
+- Only `display_name` is written. `ProfileStore.update()` accepts exactly that
+  patch shape, so the adapter cannot be handed another column.
+- `readJsonBody(request, PROFILE_BODY_LIMIT_BYTES)` gained an optional limit; the
+  credential endpoints keep their 4 KiB default. The declared `Content-Length`
+  and the measured byte length are both checked.
+- Every response — success or error — is sent with
+  `Cache-Control: no-store, max-age=0`.
+- Error bodies contain a code and a fixed message. Provider messages, codes,
+  tokens and profile values are never echoed or logged.
+
+### 14.4 UI
+
+`ProfileSettingsView` now renders `AccountSettingsCard` first, then a labelled
+"Demo workspace settings" boundary and the pre-existing demo cards unchanged.
+The card implements:
+
+- **Loading** — skeleton with `aria-busy`, no flash of an empty account.
+- **Provider unavailable** — the error message plus "Try again" (`refresh()`); a
+  signed-out state is never invented.
+- **Signed out** — "Sign in" opens the existing auth dialog.
+- **Signed in** — avatar initials, editable display name (trimmed, whitespace
+  collapsed, 120-character cap with counter), Save / Discard, inline field error,
+  `aria-live` success or error feedback, and a Sign out button that leaves for
+  `/login` only after the provider confirms.
+- **Read-only facts** — email (with "Changing your email address is not available
+  yet.") and "Member since" from `user_profiles.created_at`, surfaced through
+  `/api/me`.
+
+Deliberately absent: avatar upload, handle editing, locale editing, email change,
+account deletion, verification badge and plan/payment controls for real accounts.
+The email field is read-only and no "verified" badge is rendered, because
+verification state is not displayed anywhere yet.
+
+`AuthContext.updateDisplayName()` sends `{ displayName }` only, dispatches a new
+`profile_updated` reducer event and never stores the value in browser storage.
+`/api/me` now also returns `createdAt` (or `null`).
+
+### 14.5 Local demo
+
+- `AUTH_MODE=local` still gates nothing; `decideRouteAccess` returns `allow` for
+  `/`, `/profile` and `/api/profile` (asserted).
+- The card renders a "Local demo" notice instead of a form: sign-in and profile
+  editing are disabled and nothing is claimed to be saved.
+- `updateDisplayName()` returns a demo-mode refusal without any request, and
+  `/api/profile` itself answers 503 `auth_not_configured` because no Supabase
+  configuration exists in that mode.
+- The persona switcher, role, hours, tier and payment demo controls are untouched
+  and now sit under an explicit demo heading so they cannot be mistaken for
+  account data.
+
+### 14.6 Security boundaries
+
+| Rule | How it is held |
+| --- | --- |
+| Identity is server-authoritative | `getVerifiedUser()` → `current.user.id`; body ids rejected with 422 |
+| Only own row can change | RLS `user_id = auth.uid()` + explicit `.eq("user_id", userId)` |
+| Only granted columns | Adapter writes `{ display_name }`; DB grant allows no other field |
+| No service-role key | Profile layer contains no secret/service-role reference (asserted) |
+| No tokens in responses | Fixed error messages; `access_token`/`refresh_token` never serialised (asserted) |
+| No tokens in browser storage | No `localStorage`/`sessionStorage` in the card, context or service (asserted) |
+| Same-origin writes | `requireSameOrigin` on `PATCH`, independently of `SameSite` cookies |
+| Personal responses are uncacheable | `no-store, max-age=0` on every outcome |
+| No new API surface for reads the page already has | `/api/me` extended with one non-sensitive field instead of a second session endpoint |
+
+### 14.7 Tests added
+
+`tests/profile.test.ts` covers:
+
+- display-name normalisation, empty/over-long/control-character rejection, and
+  the one-field allow-list;
+- mass-assignment rejection (`userId`, `user_id`, `email`, `id`, `role`, `handle`,
+  `avatarUrl`, `locale`);
+- authenticated retrieval, unauthenticated 401, provider 503, store 503,
+  not-configured 503, client-construction 503 and 405;
+- update validation, unknown-field 422, cross-origin 403, 415, 400, 413, and
+  "writes only `display_name`";
+- attempts to edit another user's profile leave that row untouched;
+- missing-profile backfill for both read and write, including the retry and the
+  still-missing outcome;
+- `/api/me` `createdAt`, the `profile_updated` reducer transition, local-demo
+  mode, and structural checks on the route, adapter, context, card, view and
+  docs.
+
+### 14.8 Verification (run in this workspace)
+
+| Command | Result |
+| --- | --- |
+| `npm test` | exit 0 — 333 tests, 333 pass, 0 fail (280 before this milestone + 53 in `tests/profile.test.ts`) |
+| `npm run typecheck` | exit 0 |
+| `npm run build` | exit 0 — `/api/profile` dynamic, `/` still static at 94.6 kB, middleware 97.7 kB |
+| `git diff --check` | clean |
+
+### 14.9 Limitations
+
+- No live Supabase project or Docker here, so the real one-row update, the RLS
+  policy and the `ensure_user_profile()` backfill were exercised against fakes,
+  not a database. The SQL is unchanged and already covered by the pgTAP suite.
+- Avatar upload is out of scope: `avatar_url` is only a text column and there is
+  no bucket, policy or secure upload path. Adding one requires its own milestone.
+- `handle` and `locale` are stored but not editable; both need product decisions
+  (uniqueness/availability, and a locale list) before a UI exists.
+- Email change, email verification display, account deletion and password reset
+  are not implemented.
+- Profile writes have no application-level rate limit; Supabase/RLS remain the
+  authority. There is also no optimistic-concurrency token, so two tabs saving
+  simultaneously resolve last-write-wins.
+- Only the display name is written, so a profile row updated elsewhere (for
+  example `handle`) is reflected on the next `/api/me` fetch, not optimistically.
+- `/` is still statically prerendered; the account card resolves identity on the
+  client from `/api/me`, as in M10.2B.3.

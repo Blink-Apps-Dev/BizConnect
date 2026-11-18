@@ -9,7 +9,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AuthClient, ProfileRow } from "./service";
 
-const PROFILE_COLUMNS = "user_id, display_name, handle, locale";
+const PROFILE_COLUMNS =
+  "user_id, display_name, handle, locale, created_at, updated_at";
 
 export function asAuthClient(client: SupabaseClient): AuthClient {
   return {

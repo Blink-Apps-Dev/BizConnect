@@ -96,8 +96,15 @@ export interface JsonBodyFailure {
  * Reads and parses a small JSON body. The declared length is checked before
  * reading, and the actual byte length is checked after, so a missing or lying
  * `Content-Length` cannot force a large allocation.
+ *
+ * `limitBytes` defaults to the credential limit; a narrower endpoint (the
+ * profile update) passes its own smaller bound.
  */
-export async function readJsonBody(request: Request): Promise<JsonBodySuccess | JsonBodyFailure> {
+export async function readJsonBody(
+  request: Request,
+  limitBytes: number = AUTH_BODY_LIMIT_BYTES,
+): Promise<JsonBodySuccess | JsonBodyFailure> {
+  const limit = Number.isFinite(limitBytes) && limitBytes >= 0 ? limitBytes : AUTH_BODY_LIMIT_BYTES;
   const declared = request.headers.get("content-length");
   if (declared !== null) {
     const declaredBytes = Number(declared);
@@ -107,7 +114,7 @@ export async function readJsonBody(request: Request): Promise<JsonBodySuccess | 
         failure: { status: 400, code: "invalid_request", message: "Invalid request body." },
       };
     }
-    if (declaredBytes > AUTH_BODY_LIMIT_BYTES) {
+    if (declaredBytes > limit) {
       return {
         ok: false,
         failure: { status: 413, code: "payload_too_large", message: "Request body is too large." },
@@ -125,7 +132,7 @@ export async function readJsonBody(request: Request): Promise<JsonBodySuccess | 
     };
   }
 
-  if (new TextEncoder().encode(text).length > AUTH_BODY_LIMIT_BYTES) {
+  if (new TextEncoder().encode(text).length > limit) {
     return {
       ok: false,
       failure: { status: 413, code: "payload_too_large", message: "Request body is too large." },

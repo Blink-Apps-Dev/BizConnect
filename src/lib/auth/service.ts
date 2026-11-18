@@ -19,6 +19,9 @@ export interface ProfileRow {
   display_name: string | null;
   handle: string | null;
   locale: string | null;
+  /** Set by the database; used for the read-only "member since" line. */
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface AuthUser {
