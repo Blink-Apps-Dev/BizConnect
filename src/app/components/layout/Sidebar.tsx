@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Home,
   Inbox,
@@ -37,12 +38,26 @@ const NAV: { id: ViewId; label: string; icon: typeof Home }[] = [
 export function Sidebar() {
   const { activeView, setActiveView, currentPersona, isStoreAccount, setAuthOpen } =
     useApp();
-  const { user, signOut } = useAuth();
+  const { user, signOut, authMode } = useAuth();
+  const router = useRouter();
   const { state, unreadNotifications } = useWorkspace();
   const [hovered, setHovered] = useState<string | null>(null);
 
   const needsReply = inboxCounts(state).needs_reply;
   const activeLeads = activeLeadCount(state);
+
+  /**
+   * Clears the client state only after the provider confirmed the sign-out, and
+   * then leaves the private shell. Nothing is cleared when the provider failed,
+   * so a transient outage cannot look like a successful logout.
+   */
+  const handleSignOut = async () => {
+    const result = await signOut();
+    if (result.ok && authMode === "supabase") {
+      router.replace("/login");
+      router.refresh();
+    }
+  };
 
   return (
     <aside className="hidden lg:flex flex-col w-[240px] xl:w-[260px] shrink-0 border-r border-slate-200 bg-white h-screen sticky top-0 z-30">
@@ -146,7 +161,7 @@ export function Sidebar() {
         {user && (
           <button
             type="button"
-            onClick={() => void signOut()}
+            onClick={() => void handleSignOut()}
             className="w-full mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-[#0F172A] transition-colors text-left"
           >
             Sign out

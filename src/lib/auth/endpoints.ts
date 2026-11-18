@@ -28,6 +28,7 @@ import {
   CONFIRMATION_REQUIRED_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
   jsonResponse,
+  UNAUTHENTICATED_MESSAGE,
 } from "./responses";
 import {
   getVerifiedUser,
@@ -221,7 +222,15 @@ export async function handleMe(
 
   return withClient(deps, async (client) => {
     const current = await getVerifiedUser(client);
-    if (!current) return jsonResponse({ user: null }, 200);
+
+    // A provider outage is not a sign-out: answer 503 so the client keeps the
+    // identity it already verified instead of dropping it.
+    if (current.kind === "unavailable") {
+      return apiError(503, "auth_unavailable", AUTH_UNAVAILABLE_MESSAGE);
+    }
+    if (current.kind === "unauthenticated") {
+      return apiError(401, "unauthenticated", UNAUTHENTICATED_MESSAGE);
+    }
 
     return jsonResponse(
       {

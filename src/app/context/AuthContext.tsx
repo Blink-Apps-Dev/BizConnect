@@ -126,15 +126,26 @@ export function AuthProvider({
         headers: { accept: "application/json" },
       });
 
-      if (!response.ok) {
-        dispatch({
-          type: "failed",
-          message: "Could not verify your session. Please sign in again.",
-        });
+      // A verified "no session" answer is an ordinary anonymous state, not a
+      // failure. Only a 5xx / unavailable provider keeps `error` status, so an
+      // outage never silently signs the visitor out.
+      if (response.status === 401) {
+        dispatch({ type: "resolved", user: null });
         return;
       }
 
       const payload: unknown = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        dispatch({
+          type: "failed",
+          message:
+            readError(payload)?.message ??
+            "Could not verify your session. Please try again.",
+        });
+        return;
+      }
+
       dispatch({ type: "resolved", user: readUser(payload) });
     } catch {
       dispatch({

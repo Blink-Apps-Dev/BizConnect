@@ -114,6 +114,28 @@ export function syncSessionCookies<TResponse extends CookieResponse>(
   return response;
 }
 
+export interface SessionCookieChanges {
+  cookies: CookieWrite[];
+  headers?: Record<string, string>;
+}
+
+/**
+ * Mirrors refreshed session cookies and the library's cache headers onto an
+ * arbitrary response.
+ *
+ * `syncSessionCookies` builds the pass-through response; a middleware redirect
+ * or refusal is created later and still has to carry the rotated cookies, or a
+ * refresh that happened during a gated request would be lost.
+ */
+export function applySessionCookies<TResponse extends CookieResponse>(
+  target: TResponse,
+  changes: SessionCookieChanges,
+): TResponse {
+  writeCookies(target.cookies, changes.cookies);
+  applyResponseHeaders(target.headers, changes.headers);
+  return target;
+}
+
 export interface ServerCookieMethods {
   getAll: () => CookieRecord[];
   setAll: (cookies: CookieWrite[], headers?: Record<string, string>) => void;

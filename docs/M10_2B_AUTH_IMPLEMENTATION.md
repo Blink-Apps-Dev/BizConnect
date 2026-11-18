@@ -1,11 +1,13 @@
 # M10.2B — Secure Supabase Auth Foundation and Real Credentials
 
-Status: M10.2B.1 (SSR foundation) and M10.2B.2 (signup, login, logout,
-profile initialisation) are implemented and tested locally. Neither milestone
-has been deployed or run against the hosted Supabase project, and the existing
-localStorage demo still runs exactly as before while `AUTH_MODE=local`.
+Status: M10.2B.1 (SSR foundation), M10.2B.2 (signup, login, logout, profile
+initialisation) and M10.2B.3 (session lifecycle, protected routes, gated
+application) are implemented and tested locally. No milestone has been deployed
+or run against the hosted Supabase project, and the existing localStorage demo
+still runs exactly as before while `AUTH_MODE=local`.
 
-Section 1–11 describe M10.2B.1. Section 12 onward covers M10.2B.2.
+Section 1–11 describe M10.2B.1. Section 12 covers M10.2B.2. Section 13 covers
+M10.2B.3.
 
 ## 1. Installed packages and versions
 
@@ -82,8 +84,8 @@ credential was created, retrieved or printed during this milestone.
 - Failures from `getClaims()` (no session, unreachable Auth) are absorbed: the
   request continues as an anonymous visitor. Nothing is logged, because an auth
   error payload can contain tokens.
-- No redirects, no route guards, no fabricated users, no protection of `/`. Auth
-  gating is a later milestone.
+- No fabricated users and no protection of `/` **in this foundation alone**.
+  Route protection was added by M10.2B.3 on top of this refresh; see §13.3.
 
 ## 5. Cookie handling
 
@@ -324,5 +326,172 @@ auth reducer's loading/signed-in/failed/signed-out transitions.
   dev-server restart or a rebuild.
 - Rate limiting and password-strength policy remain Supabase Auth's
   responsibility; application-side limits are not duplicated.
-- No password reset, email change, OAuth, route protection, business creation or
-  billing bootstrap.
+- No password reset, email change, OAuth, business creation or billing
+  bootstrap. (Route protection arrived in M10.2B.3, §13.)
+
+---
+
+## 13. M10.2B.3 — session lifecycle, protected routes and a gated app
+
+Status: implemented, tested and committed locally. Nothing was deployed, no
+hosted Supabase setting was changed, no migration was added and no live
+provider request was made from this workspace.
+
+### 13.1 Strategy
+
+The application is a single-page shell at `/` plus four auth endpoints, so the
+smallest safe protection is a middleware gate rather than a route-group
+refactor:
+
+- `src/lib/auth/session.ts` turns a provider result into exactly one of
+  `authenticated`, `anonymous` or `unavailable`.
+- `src/lib/auth/guard.ts` is a pure, synchronous policy function that maps
+  `(auth mode, method, path, classified session)` to `allow`, `redirect` or a
+  non-sensitive `deny`.
+- `src/lib/supabase/middleware.ts` refreshes the session, asks the policy, and
+  builds the response — carrying rotated cookies onto redirects and refusals.
+
+Each piece is pure and covered by tests; the Next.js-specific part is three
+lines of wiring, the same pattern used by the API routes. No existing UI was
+moved, no new dependency was added and no page was invented to demonstrate
+protection: `/login` is the sign-in path the policy redirects to.
+
+### 13.2 Routes
+
+| Route | Visibility | Behaviour |
+| --- | --- | --- |
+| `/` and every application view | **Private** in `AUTH_MODE=supabase` | `GET`/`HEAD` without a verified session redirect to `/login`; with a session the app renders |
+| `/login` | Public | Renders the sign-in/sign-up form; an authenticated visitor is redirected to a validated destination |
+| `POST /api/auth/signup` | Public | M10.2B.2 behaviour, unchanged |
+| `POST /api/auth/login` | Public | M10.2B.2 behaviour, unchanged |
+| `POST /api/auth/logout` | Public | Signs out the current browser session |
+| `GET /api/me` | Public probe, protected data | `200` verified summary, `401 unauthenticated`, or `503 auth_unavailable` |
+| Any future `/api/*` | **Private** by default | `401` when signed out, `503` when the provider cannot answer |
+| Static assets, `_next/*`, favicon | Excluded | Never gated, never refreshed (existing matcher) |
+
+In `AUTH_MODE=local` nothing is gated at all: the demo, the persona switcher and
+the localStorage state work exactly as before.
+
+### 13.3 Session lifecycle
+
+- **Refresh.** Middleware verifies with `auth.getClaims()` — a signature check
+  against the project's published keys — and the existing `setAll` contract
+  writes the rotated cookies to the request (so this render sees them) and to the
+  response (so the browser stores them).
+- **New in this milestone:** a refresh that happens during a gated request is
+  also copied onto the redirect or refusal through `applySessionCookies()`. A
+  redirect can therefore no longer discard a freshly rotated cookie pair.
+- **Three outcomes, not two.** A missing/expired/invalid session is `anonymous`.
+  A transport failure, 5xx or rate limit is `unavailable`, and produces `503`
+  for APIs and a dependency-free HTML notice for pages — never a redirect to the
+  sign-in page and never a cleared identity.
+- **Server-authoritative identity.** The gate runs before any private page is
+  served, so the private shell is not sent to a signed-out visitor. `/` is
+  statically prerendered and contains only demo markup; no user identity is
+  baked into the HTML, and the client resolves the current identity from
+  `/api/me` on every load.
+- **No stale identity.** `/api/me` is `no-store`; the client treats `401` as an
+  ordinary anonymous state and only a `5xx` as an error, so signing out or an
+  expired cookie cannot leave a verified user on screen.
+- **Sign-out.** `POST /api/auth/logout` confirms with the provider first. The
+  sidebar clears the client state only on success and then replaces the route
+  with `/login`. A failed sign-out keeps both the session and the UI state.
+- **Redirects are safe.** `next` accepts only a same-origin application page
+  path: absolute URLs, protocol-relative values, backslashes, control
+  characters, API paths and `/login` itself all collapse to `/`. Redirect loops
+  are impossible because the sign-in page is public and an authenticated
+  visitor is never sent back to it.
+
+### 13.4 API protection
+
+- `/api/me` now distinguishes all three states instead of reporting a provider
+  outage as `{ "user": null }`. `401` carries only `unauthenticated` + a generic
+  message; `503` carries only `auth_unavailable`. No provider message, token,
+  session object or email is serialised in either case.
+- The signup, login and logout routes stay public by design and keep every
+  M10.2B.2 guard (method, same-origin, content type, payload size, rate limit,
+  generic credential failure).
+- Any new `/api/*` path is private by default — the policy is deny-by-default,
+  so forgetting to add a route to a list cannot expose it.
+- `getVerifiedUser()` returns `authenticated | unauthenticated | unavailable`
+  instead of `user | null`, which is what makes the 401/503 split possible. Its
+  classifier is shared with middleware.
+
+### 13.5 UI behaviour
+
+- `/login` is a Server Component that validates `next` and renders a Client
+  Component form. It shows `Checking your session…` while the session probe
+  runs, a retryable error state when the probe fails, and the form otherwise.
+  It never renders private content.
+- The form uses the same `validateCredentials` rules and `useAuth` actions as the
+  existing modal, supports sign-in and sign-up, shows confirmation-required
+  guidance, and returns the visitor to the validated `next` page.
+- `AUTH_MODE=local` on `/login` shows a demo notice with a link back instead of
+  a form, so a typed URL cannot imply real authentication exists.
+- The sidebar shows the verified identity and signs out through the provider;
+  the local persona switcher is untouched.
+
+### 13.6 Security notes
+
+- No service-role key, secret key or token is read, logged or returned; the key
+  guard from M10.2B.1 is unchanged.
+- Server authorization never reads a client-supplied flag or ID: the only
+  identity input is the verified JWT subject, and `/api/me` still uses
+  `getUser()` for a server check on the profile path.
+- Deny-by-default for API paths, plus a page gate, means a missing entry in the
+  public list fails closed.
+- The outage page contains no interpolated request data (no reflected XSS).
+- `no-store` is applied to redirects, refusals and the HTML notice.
+
+### 13.7 Tests added
+
+`tests/auth-guard.test.ts` — 42 tests: session classification (missing session,
+401/403, provider codes, expired tokens, transport failure, 5xx, unknown errors,
+claims without a subject, error overriding claims), path normalisation and the
+public/private table, local-mode pass-through for every session state,
+unauthenticated page redirects with an encoded `next`, non-GET refusal,
+authenticated access, public route access, `503` for pages and APIs, `401` for
+protected APIs, redirect-return for authenticated visitors, unsafe `next`
+values (absolute, protocol-relative, backslash, control characters, API paths,
+sign-in path, wrong type, over-long), loop prevention for both directions,
+`/api/me` `401`/`503`/`200` without token leakage, auth endpoints still reachable
+while signed out, cookie propagation onto gated responses, middleware wiring
+(pure decision, refresh-before-gate ordering, no hardcoded origin, no logging),
+and the sign-in page/form boundaries.
+
+Existing suites updated deliberately, not weakened:
+
+- `tests/auth.test.ts` no longer asserts that middleware never redirects (that
+  was the M10.2B.1 scope); it now asserts the redirect is built from
+  `decision.location` and that the module contains no external URL literal.
+- `tests/auth-flow.test.ts` expects `401 unauthenticated` from `/api/me` instead
+  of `200 { user: null }`, and the service test expects the new discriminated
+  outcome; two tests were added for the `503` path.
+
+### 13.8 Verification (run in this workspace)
+
+| Command | Result |
+| --- | --- |
+| `npm test` | exit 0 — 280 tests, 280 pass, 0 fail (236 before this milestone + 44) |
+| `npm run typecheck` | exit 0 |
+| `npm run build` | exit 0 — `/login` dynamic at 7.51 kB, four auth routes still dynamic, middleware 97.7 kB |
+| `git diff --check` | clean |
+
+### 13.9 Limitations and unverified behaviour
+
+- No live Supabase project, no Docker and no hosted configuration were used, so
+  a real cookie refresh, an expired-token redirect and a provider outage were
+  **not** exercised end to end. The classification, the policy and the cookie
+  propagation are unit-tested; the runtime path is not.
+- `/` is statically prerendered, so server rendering is not personalised. The
+  gate is enforced by middleware before the page is served, and identity is
+  resolved client-side from `/api/me`. Moving to per-user server rendering would
+  require the server client in a page/layout, which this milestone deliberately
+  avoided to keep the existing UI boundary intact.
+- The application shell still renders demo/workspace data; no business data is
+  fetched, so no database-level ownership check is added here beyond the
+  existing RLS and profile policies.
+- Rate limiting is still Supabase Auth's responsibility; the gate adds no
+  application-level throttle.
+- `AUTH_MODE` is read at build/serve time, so switching modes needs a restart.
+- No password reset, email callback, OAuth, business creation, billing or MFA.

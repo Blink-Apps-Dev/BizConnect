@@ -513,13 +513,31 @@ describe("M10.2B.2 login and logout endpoints", () => {
 /* ------------------------------------------------------------------ */
 
 describe("M10.2B.2 current-user endpoint", () => {
-  it("returns an anonymous result when there is no verified session", async () => {
+  it("rejects an unauthenticated probe with 401 and no private data", async () => {
+    // M10.2B.3: the identity probe now distinguishes "no session" (401) from
+    // "provider unavailable" (503). It still exposes nothing when signed out.
     const client = new FakeAuthClient();
     const response = await handleMe(authRequest("/api/me", { method: "GET" }), depsFor(client).deps);
+    const payload = await readBody(response);
 
-    assert.equal(response.status, 200);
-    assert.deepEqual(await readBody(response), { user: null });
+    assert.equal(response.status, 401);
+    assert.equal(payload.error.code, "unauthenticated");
+    assert.equal(payload.error.message, "Sign in to continue.");
     assert.equal(response.headers.get("cache-control"), AUTH_NO_STORE);
+  });
+
+  it("answers 503 when the provider cannot verify the session", async () => {
+    const client = new FakeAuthClient();
+    client.getUserResponse = {
+      data: { user: null },
+      error: { name: "AuthRetryableFetchError", message: "fetch failed" },
+    };
+
+    const response = await handleMe(authRequest("/api/me", { method: "GET" }), depsFor(client).deps);
+    const payload = await readBody(response);
+
+    assert.equal(response.status, 503);
+    assert.equal(payload.error.code, "auth_unavailable");
   });
 
   it("returns the verified user with the profile display name", async () => {
@@ -643,10 +661,19 @@ describe("M10.2B.2 service outcomes", () => {
     assert.deepEqual(outcome, { kind: "invalid_credentials" });
   });
 
-  it("returns null instead of throwing when identity verification fails", async () => {
+  it("reports a rejected identity as unauthenticated instead of throwing", async () => {
     const client = new FakeAuthClient();
     client.getUserResponse = { data: { user: null }, error: { message: "expired", status: 401 } };
-    assert.equal(await getVerifiedUser(client), null);
+    assert.deepEqual(await getVerifiedUser(client), { kind: "unauthenticated" });
+  });
+
+  it("reports an unreachable provider as unavailable, not as a sign-out", async () => {
+    const client = new FakeAuthClient();
+    client.getUserResponse = {
+      data: { user: null },
+      error: { name: "AuthRetryableFetchError", message: "fetch failed" },
+    };
+    assert.deepEqual(await getVerifiedUser(client), { kind: "unavailable" });
   });
 });
 

@@ -12,6 +12,8 @@
  * provider payload that happens to contain tokens.
  */
 
+import { classifyAuthFailure } from "./session";
+
 export interface ProfileRow {
   user_id: string;
   display_name: string | null;
@@ -28,6 +30,7 @@ export interface AuthUser {
 }
 
 export interface AuthErrorLike {
+  name?: string;
   message?: string;
   status?: number;
   code?: string | null;
@@ -79,6 +82,16 @@ export type SignInOutcome =
   | { kind: "unavailable" };
 
 export type SignOutOutcome = { kind: "signed_out" } | { kind: "unavailable" };
+
+/**
+ * Result of resolving the current identity. The three cases are kept apart so a
+ * caller can answer 200, 401 and 503 respectively: a provider outage must never
+ * be reported as a signed-out visitor.
+ */
+export type VerifiedUserOutcome =
+  | { kind: "authenticated"; user: AuthUserSummary; profile: ProfileRow | null }
+  | { kind: "unauthenticated" }
+  | { kind: "unavailable" };
 
 function isRateLimited(error: AuthErrorLike | null): boolean {
   if (!error) return false;
@@ -224,22 +237,39 @@ export async function loadOrCreateProfile(
  * Resolves the signed-in user from the server-verified Auth identity. The
  * client-supplied cookie is never trusted on its own: `getUser()` validates
  * the token against Supabase Auth on every call.
+ *
+ * A clear "no session" answer becomes `unauthenticated`; anything the provider
+ * could not answer (network failure, 5xx, rate limit) becomes `unavailable` so
+ * the caller can keep the visitor's session state instead of signing them out.
  */
-export async function getVerifiedUser(
-  client: AuthClient,
-): Promise<{ user: AuthUserSummary; profile: ProfileRow | null } | null> {
+export async function getVerifiedUser(client: AuthClient): Promise<VerifiedUserOutcome> {
+  let result: Awaited<ReturnType<AuthClient["getUser"]>>;
   try {
-    const { data, error } = await client.getUser();
-    if (error || !data.user) return null;
-    const profile = await loadOrCreateProfile(client, data.user.id);
-    return {
-      user: {
-        ...userSummary(data.user),
-        displayName: profile?.display_name || userSummary(data.user).displayName,
-      },
-      profile,
-    };
-  } catch {
-    return null;
+    result = await client.getUser();
+  } catch (error) {
+    return fromAuthFailure(error);
   }
+
+  if (result.error) return fromAuthFailure(result.error);
+  if (!result.data.user) return { kind: "unauthenticated" };
+
+  const user = userSummary(result.data.user);
+  // A profile read failure must not invalidate an otherwise verified session;
+  // the neutral summary is still accurate.
+  const profile = await loadOrCreateProfile(client, result.data.user.id);
+
+  return {
+    kind: "authenticated",
+    user: {
+      ...user,
+      displayName: profile?.display_name || user.displayName,
+    },
+    profile,
+  };
+}
+
+function fromAuthFailure(error: unknown): VerifiedUserOutcome {
+  return classifyAuthFailure(error) === "anonymous"
+    ? { kind: "unauthenticated" }
+    : { kind: "unavailable" };
 }

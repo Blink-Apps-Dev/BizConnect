@@ -446,7 +446,10 @@ describe("M10.2B.1 security boundaries", () => {
     assert.match(source, /getClaims\(\)/);
     assert.doesNotMatch(source, /\.auth\.getSession\(/);
     assert.match(source, /request\.cookies/);
-    assert.doesNotMatch(source, /redirect\(/);
+    // M10.2B.3 adds route protection to this module. A redirect may only be
+    // built from the tested policy decision, never from a literal URL here.
+    assert.match(source, /NextResponse\.redirect\(new URL\(decision\.location, request\.url\)\)/);
+    assert.doesNotMatch(source, /https?:\/\/(?!bizconnect\.invalid)/);
   });
 
   it("uses the Next 15 middleware convention", () => {
