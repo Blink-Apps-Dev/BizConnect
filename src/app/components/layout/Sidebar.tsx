@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Briefcase,
   Home,
   Inbox,
   Store,
@@ -23,6 +24,7 @@ import { Avatar } from "@/components/ui";
 
 const NAV: { id: ViewId; label: string; icon: typeof Home }[] = [
   { id: "feed", label: "Feed", icon: Home },
+  { id: "business", label: "Business", icon: Briefcase },
   { id: "inbox", label: "Business Inbox", icon: Inbox },
   { id: "leads", label: "Leads", icon: Target },
   { id: "customers", label: "Customers", icon: Users },

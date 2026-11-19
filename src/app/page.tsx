@@ -15,6 +15,7 @@ import { KnowledgeCentreView } from "@/app/components/views/KnowledgeCentreView"
 import { MarketplaceView } from "@/app/components/views/MarketplaceView";
 import { AIHubView } from "@/app/components/views/AIHubView";
 import { ChatView } from "@/app/components/views/ChatView";
+import { BusinessView } from "@/app/components/views/BusinessView";
 import { OrgsView } from "@/app/components/views/OrgsView";
 import { ProfileSettingsView } from "@/app/components/views/ProfileSettingsView";
 import { OnboardingModal } from "@/app/components/onboarding/OnboardingModal";
@@ -30,6 +31,7 @@ const VIEWS = {
   marketplace: MarketplaceView,
   ai: AIHubView,
   chat: ChatView,
+  business: BusinessView,
   orgs: OrgsView,
   profile: ProfileSettingsView,
 } as const;

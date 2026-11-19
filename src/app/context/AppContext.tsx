@@ -97,6 +97,7 @@ export type ViewId =
   | "marketplace"
   | "ai"
   | "chat"
+  | "business"
   | "orgs"
   | "profile";
 
@@ -123,6 +124,7 @@ export const BG_THEMES: Record<ViewId, string> = {
   marketplace: "radial-gradient(ellipse at 30% 20%, rgba(16,185,129,0.14) 0%, transparent 55%), radial-gradient(ellipse at 70% 80%, rgba(79,70,229,0.10) 0%, transparent 50%), radial-gradient(ellipse at 10% 90%, rgba(37,99,235,0.10) 0%, transparent 55%)",
   ai: "radial-gradient(ellipse at 50% 20%, rgba(124,58,237,0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(79,70,229,0.12) 0%, transparent 50%), radial-gradient(ellipse at 80% 60%, rgba(217,70,239,0.10) 0%, transparent 55%)",
   chat: "radial-gradient(ellipse at 60% 10%, rgba(14,165,233,0.12) 0%, transparent 55%), radial-gradient(ellipse at 30% 70%, rgba(79,70,229,0.10) 0%, transparent 50%), radial-gradient(ellipse at 80% 90%, rgba(16,185,129,0.08) 0%, transparent 55%)",
+  business: "radial-gradient(ellipse at 35% 12%, rgba(79,70,229,0.12) 0%, transparent 55%), radial-gradient(ellipse at 75% 30%, rgba(16,185,129,0.10) 0%, transparent 50%), radial-gradient(ellipse at 20% 90%, rgba(124,58,237,0.09) 0%, transparent 55%)",
   orgs: "radial-gradient(ellipse at 40% 15%, rgba(245,158,11,0.12) 0%, transparent 55%), radial-gradient(ellipse at 70% 75%, rgba(79,70,229,0.10) 0%, transparent 50%), radial-gradient(ellipse at 20% 85%, rgba(16,185,129,0.10) 0%, transparent 55%)",
   profile: "radial-gradient(ellipse at 50% 30%, rgba(79,70,229,0.12) 0%, transparent 55%), radial-gradient(ellipse at 80% 70%, rgba(124,58,237,0.10) 0%, transparent 50%), radial-gradient(ellipse at 20% 80%, rgba(16,185,129,0.08) 0%, transparent 55%)",
 };
