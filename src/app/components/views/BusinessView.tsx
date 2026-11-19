@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
-import { Briefcase, Check, ChevronRight, Clock, Shield } from "lucide-react";
+import { Briefcase, Check, ChevronRight } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { useApp } from "@/app/context/AppContext";
 import { Badge, Button, Card } from "@/components/ui";
@@ -25,12 +25,18 @@ import {
   BUSINESS_DESCRIPTION_MAX_LENGTH,
   BUSINESS_NAME_MAX_LENGTH,
   validateBusinessInput,
-  type BusinessFieldError,
 } from "@/lib/businesses/validation";
 import type {
   BusinessLimit,
   BusinessView,
 } from "@/lib/businesses/service";
+import { BusinessProfileCard } from "@/app/components/businesses/BusinessProfileCard";
+import { BusinessProductsPanel } from "@/app/components/businesses/BusinessProductsPanel";
+import {
+  INPUT_CLASS,
+  readErrorMessage,
+  readFieldErrors,
+} from "@/app/components/businesses/shared";
 
 type PortfolioState =
   | { status: "idle" }
@@ -38,42 +44,6 @@ type PortfolioState =
   | { status: "ready"; businesses: BusinessView[]; limit: BusinessLimit }
   | { status: "unavailable" };
 
-const INPUT_CLASS =
-  "w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5] disabled:bg-slate-50 disabled:text-slate-500";
-
-function formatDate(value: string | null | undefined): string | null {
-  if (typeof value !== "string" || value.trim().length === 0) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function readFieldErrors(payload: unknown): BusinessFieldError[] {
-  if (payload === null || typeof payload !== "object") return [];
-  const error = (payload as { error?: unknown }).error;
-  if (error === null || typeof error !== "object") return [];
-  const fields = (error as { fields?: unknown }).fields;
-  if (!Array.isArray(fields)) return [];
-  return fields.filter(
-    (field): field is BusinessFieldError =>
-      field !== null &&
-      typeof field === "object" &&
-      typeof (field as { field?: unknown }).field === "string" &&
-      typeof (field as { message?: unknown }).message === "string",
-  );
-}
-
-function readErrorMessage(payload: unknown, fallback: string): string {
-  if (payload === null || typeof payload !== "object") return fallback;
-  const error = (payload as { error?: unknown }).error;
-  if (error === null || typeof error !== "object") return fallback;
-  const message = (error as { message?: unknown }).message;
-  return typeof message === "string" && message.length > 0 ? message : fallback;
-}
 
 /* ------------------------------------------------------------------ */
 /* Creation form                                                      */
@@ -312,14 +282,23 @@ function CreateBusinessForm({
 /* Business detail                                                    */
 /* ------------------------------------------------------------------ */
 
+type BusinessSection = "overview" | "catalogue";
+
+const BUSINESS_SECTIONS: { id: BusinessSection; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "catalogue", label: "Products & services" },
+];
+
 function BusinessDetail({
   business,
   onBack,
+  onSaved,
 }: {
   business: BusinessView;
   onBack: () => void;
+  onSaved: (business: BusinessView) => void;
 }) {
-  const created = formatDate(business.createdAt);
+  const [section, setSection] = useState<BusinessSection>("overview");
 
   return (
     <div className="space-y-4">
@@ -331,62 +310,34 @@ function BusinessDetail({
         ← All businesses
       </button>
 
-      <Card className="p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-2xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-              <Briefcase size={20} className="text-[#4F46E5]" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] truncate">
-                {business.name}
-              </h2>
-              <p className="text-sm text-slate-500 truncate">
-                {business.handle ? `@${business.handle}` : "Handle pending"}
-              </p>
-            </div>
-          </div>
-          <Badge variant="success">
-            <Shield size={10} className="mr-1" />
-            {business.role === "owner" ? "Owner" : business.role}
-          </Badge>
-        </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Business sections">
+        {BUSINESS_SECTIONS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={section === item.id}
+            onClick={() => setSection(item.id)}
+            className={cn(
+              "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+              section === item.id
+                ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
+                : "border-[#E2E8F0] bg-white text-slate-600 hover:border-[#CBD5E1]",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
-        <dl className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-            <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Category
-            </dt>
-            <dd className="text-sm text-[#0F172A] mt-0.5">{business.category || "General"}</dd>
-          </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-            <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Status
-            </dt>
-            <dd className="text-sm text-[#0F172A] mt-0.5 capitalize">{business.status}</dd>
-          </div>
-          {created && (
-            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 sm:col-span-2">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Created
-              </dt>
-              <dd className="text-sm text-[#0F172A] mt-0.5 flex items-center gap-1.5">
-                <Clock size={13} className="text-slate-400" />
-                {created}
-              </dd>
-            </div>
-          )}
-        </dl>
-
-        {business.description && (
-          <p className="mt-4 text-sm text-slate-600 leading-relaxed">{business.description}</p>
-        )}
-
-        <p className="mt-5 text-[11px] text-slate-500">
-          Inbox, leads and knowledge for this business are not connected yet — they
-          arrive in a later milestone. Nothing on this page is sample data.
-        </p>
-      </Card>
+      {section === "overview" ? (
+        <BusinessProfileCard business={business} onSaved={onSaved} />
+      ) : (
+        <BusinessProductsPanel
+          businessId={business.id}
+          businessCurrency={business.currency}
+          role={business.role}
+        />
+      )}
     </div>
   );
 }
@@ -626,6 +577,20 @@ export function BusinessView() {
       {selected ? (
         <BusinessDetail
           business={selected}
+          onSaved={(updated) => {
+            // The row shown is always the row the server returned.
+            setPortfolio((current) =>
+              current.status === "ready"
+                ? {
+                    ...current,
+                    businesses: current.businesses.map((item) =>
+                      item.id === updated.id ? updated : item,
+                    ),
+                  }
+                : current,
+            );
+            setNotice(null);
+          }}
           onBack={() => {
             setSelectedId(null);
             setNotice(null);

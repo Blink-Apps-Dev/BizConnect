@@ -19,8 +19,20 @@ export const OWNED_BUSINESS_COLUMNS = [
   "business_id",
   "role",
   "status",
-  "businesses ( id, name, status, created_at, business_profiles ( handle, category, tagline ) )",
+  "businesses ( id, name, status, created_at, business_profiles ( handle, category, tagline, city, region, country_code, currency ) )",
 ].join(", ");
+
+/** The only parameters the profile update function accepts. No owner or role. */
+export const UPDATE_BUSINESS_PROFILE_ARGS = [
+  "p_business_id",
+  "p_name",
+  "p_category",
+  "p_description",
+  "p_city",
+  "p_region",
+  "p_country_code",
+  "p_currency",
+] as const;
 
 /** The only parameters the create function accepts. There is no owner field. */
 export const CREATE_BUSINESS_ARGS = ["p_name", "p_category", "p_description"] as const;
@@ -49,6 +61,20 @@ export function asBusinessStore(client: SupabaseClient): BusinessStore {
 
     async accountLimit() {
       const { data, error } = await client.rpc("business_account_limit");
+      return { data: data ?? null, error };
+    },
+
+    async updateProfile(businessId, input) {
+      const { data, error } = await client.rpc("update_business_profile", {
+        p_business_id: businessId,
+        p_name: input.name,
+        p_category: input.category,
+        p_description: input.description,
+        p_city: input.city,
+        p_region: input.region,
+        p_country_code: input.countryCode,
+        p_currency: input.currency,
+      });
       return { data: data ?? null, error };
     },
   };

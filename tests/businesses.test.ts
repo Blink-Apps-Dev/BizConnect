@@ -62,10 +62,12 @@ interface CreatedArgs {
 class FakeBusinessStore implements BusinessStore {
   listCalls: string[] = [];
   createCalls: CreatedArgs[] = [];
+  updateCalls: { businessId: string; input: unknown }[] = [];
 
   listResponse: { data: unknown; error: unknown } = { data: [], error: null };
   createResponse: { data: unknown; error: unknown } = { data: [], error: null };
   limitResponse: { data: unknown; error: unknown } = { data: 1, error: null };
+  updateResponse: { data: unknown; error: unknown } = { data: [], error: null };
 
   async listOwned(userId: string) {
     this.listCalls.push(userId);
@@ -79,6 +81,11 @@ class FakeBusinessStore implements BusinessStore {
 
   async accountLimit() {
     return this.limitResponse;
+  }
+
+  async updateProfile(businessId: string, input: unknown) {
+    this.updateCalls.push({ businessId, input });
+    return this.updateResponse;
   }
 }
 
@@ -133,6 +140,10 @@ function ownedRow(overrides: Record<string, unknown> = {}) {
         handle: "priya-design-studio",
         category: "Creative & Design",
         tagline: "Brand identity for small shops.",
+        city: "Pune",
+        region: "Maharashtra",
+        country_code: "IN",
+        currency: "INR",
       },
     },
     ...overrides,
@@ -354,6 +365,10 @@ describe("M10.2C.1 response parsing", () => {
       handle: "priya-design-studio",
       category: "Creative & Design",
       description: "Brand identity for small shops.",
+      city: "",
+      region: "",
+      countryCode: "IN",
+      currency: "INR",
       role: "owner",
       status: "active",
       createdAt: "2026-11-19T09:00:00.000Z",
@@ -375,6 +390,10 @@ describe("M10.2C.1 response parsing", () => {
         handle: "priya-design-studio",
         category: "Creative & Design",
         description: "Brand identity for small shops.",
+        city: "Pune",
+        region: "Maharashtra",
+        countryCode: "IN",
+        currency: "INR",
         role: "owner",
         status: "active",
         createdAt: "2026-11-19T09:00:00.000Z",
@@ -496,6 +515,9 @@ describe("M10.2C.1 business service", () => {
         throw new Error("network");
       },
       async accountLimit() {
+        throw new Error("network");
+      },
+      async updateProfile() {
         throw new Error("network");
       },
     };

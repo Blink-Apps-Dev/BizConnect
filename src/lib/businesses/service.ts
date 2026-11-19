@@ -16,7 +16,9 @@
 
 import {
   validateBusinessInput,
+  validateBusinessProfileInput,
   type BusinessFieldError,
+  type BusinessProfileInput,
 } from "./validation";
 
 /** Non-sensitive business data safe to send to a member's browser. */
@@ -26,6 +28,10 @@ export interface BusinessView {
   handle: string;
   category: string;
   description: string;
+  city: string;
+  region: string;
+  countryCode: string;
+  currency: string;
   role: string;
   status: string;
   createdAt: string | null;
@@ -52,6 +58,15 @@ export interface BusinessStore {
   }): Promise<{ data: unknown; error: unknown }>;
   /** Reads the caller's owned-business limit from the plan entitlements. */
   accountLimit(): Promise<{ data: unknown; error: unknown }>;
+  /**
+   * Updates one business profile. The business id is an argument, never the
+   * authorization: the database re-derives the caller's role from auth.uid()
+   * and RLS decides whether the row may change.
+   */
+  updateProfile(
+    businessId: string,
+    input: BusinessProfileInput,
+  ): Promise<{ data: unknown; error: unknown }>;
 }
 
 export type BusinessListOutcome =
@@ -67,6 +82,20 @@ export type BusinessCreateOutcome =
       errors: BusinessFieldError[];
     }
   | { kind: "limit_reached" }
+  | { kind: "name_taken" }
+  | { kind: "unauthenticated" }
+  | { kind: "unavailable" };
+
+export type BusinessProfileOutcome =
+  | { kind: "updated"; business: BusinessView }
+  | {
+      kind: "invalid";
+      code: "invalid_input" | "unsupported_field";
+      message: string;
+      errors: BusinessFieldError[];
+    }
+  | { kind: "not_permitted" }
+  | { kind: "not_found" }
   | { kind: "name_taken" }
   | { kind: "unauthenticated" }
   | { kind: "unavailable" };
@@ -110,9 +139,37 @@ function businessFromRow(row: Record<string, unknown>): BusinessView | null {
     handle: asString(profile?.handle),
     category: asString(profile?.category, "General"),
     description: asString(profile?.tagline),
+    city: asString(profile?.city),
+    region: asString(profile?.region),
+    countryCode: asString(profile?.country_code, "IN"),
+    currency: asString(profile?.currency, "INR"),
     role: asString(row.role, "owner"),
     status: asString(business.status, "active"),
     createdAt: toIsoOrNull(business.created_at),
+  };
+}
+
+/**
+ * The update function returns the full business row with its profile columns,
+ * so a profile response is parsed from that flat shape rather than an embed.
+ */
+function businessFromProfileRow(row: Record<string, unknown>): BusinessView | null {
+  const id = asString(row.business_id) || asString(row.id);
+  if (id.length === 0) return null;
+
+  return {
+    id,
+    name: asString(row.name, "Untitled business"),
+    handle: asString(row.handle),
+    category: asString(row.category, "General"),
+    description: asString(row.description),
+    city: asString(row.city),
+    region: asString(row.region),
+    countryCode: asString(row.country_code, "IN"),
+    currency: asString(row.currency, "INR"),
+    role: asString(row.role, "owner"),
+    status: asString(row.status, "active"),
+    createdAt: toIsoOrNull(row.created_at),
   };
 }
 
@@ -135,10 +192,23 @@ export function parseCreatedBusiness(data: unknown): BusinessView | null {
     handle: asString(row.handle),
     category: asString(row.category, "General"),
     description: asString(row.description),
+    // create_business writes the profile column defaults, so these are the
+    // values the new row actually has until it is edited.
+    city: "",
+    region: "",
+    countryCode: "IN",
+    currency: "INR",
     role: asString(row.role, "owner"),
     status: "active",
     createdAt: toIsoOrNull(row.created_at),
   };
+}
+
+/** Parses the single row `update_business_profile` returns. */
+export function parseUpdatedBusiness(data: unknown): BusinessView | null {
+  const row = Array.isArray(data) ? asRecord(data[0] ?? null) : asRecord(data);
+  if (!row) return null;
+  return businessFromProfileRow(row);
 }
 
 export function parseOwnedBusinesses(data: unknown): BusinessView[] {
@@ -157,7 +227,14 @@ export function parseOwnedBusinesses(data: unknown): BusinessView[] {
 /* Error classification                                               */
 /* ------------------------------------------------------------------ */
 
-type StoreFailure = "limit" | "name_taken" | "unauthenticated" | "invalid" | "other";
+type StoreFailure =
+  | "limit"
+  | "name_taken"
+  | "not_permitted"
+  | "not_found"
+  | "unauthenticated"
+  | "invalid"
+  | "other";
 
 /**
  * Provider errors carry a code and message we inspect, never return verbatim.
@@ -172,6 +249,14 @@ export function classifyStoreError(error: unknown): StoreFailure {
   const message = asString(record.message).toLowerCase();
 
   if (message.includes("business_limit_reached")) return "limit";
+  // Role refusals are raised with 42501 as well, so they are matched first: a
+  // signed-in viewer is not an unauthenticated caller.
+  if (message.includes("not_permitted")) return "not_permitted";
+  if (message.includes("business_item_not_found") || message.includes("business_not_found")) {
+    return "not_found";
+  }
+  // Any remaining 42501 is an authentication refusal: role refusals already
+  // returned above because they raise the same code.
   if (code === "42501") return "unauthenticated";
   if (code === "22023" || message.includes("invalid_business_")) return "invalid";
   if (code === "23505" && message.includes("name")) return "name_taken";
@@ -279,4 +364,66 @@ export async function createBusiness(
   if (!business) return { kind: "unavailable" };
 
   return { kind: "created", business };
+}
+
+/**
+ * Updates the editable profile of one business.
+ *
+ * The payload is validated before it reaches the database, then the database
+ * re-validates and re-derives the caller's role. A viewer's attempt and an
+ * unknown business id are both refused by the function; the caller's role is
+ * never read from the request.
+ */
+export async function updateBusinessProfile(
+  store: BusinessStore,
+  businessId: string,
+  input: unknown,
+): Promise<BusinessProfileOutcome> {
+  if (businessId.trim().length === 0) return { kind: "not_found" };
+
+  const parsed = validateBusinessProfileInput(input);
+  if (!parsed.ok) {
+    return {
+      kind: "invalid",
+      code: parsed.code,
+      message: parsed.message,
+      errors: parsed.errors,
+    };
+  }
+
+  let result: { data: unknown; error: unknown };
+  try {
+    result = await store.updateProfile(businessId, parsed.value);
+  } catch {
+    return { kind: "unavailable" };
+  }
+
+  if (result.error) {
+    switch (classifyStoreError(result.error)) {
+      case "not_permitted":
+        return { kind: "not_permitted" };
+      case "not_found":
+        return { kind: "not_found" };
+      case "name_taken":
+        return { kind: "name_taken" };
+      case "unauthenticated":
+        return { kind: "unauthenticated" };
+      case "invalid":
+        return {
+          kind: "invalid",
+          code: "invalid_input",
+          message: "Check the business details and try again.",
+          errors: [],
+        };
+      case "limit":
+      case "other":
+      default:
+        return { kind: "unavailable" };
+    }
+  }
+
+  const business = parseUpdatedBusiness(result.data);
+  if (!business) return { kind: "unavailable" };
+
+  return { kind: "updated", business };
 }
