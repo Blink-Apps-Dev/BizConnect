@@ -36,10 +36,14 @@ insert into auth.users (
     '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()
   );
 
+-- M10.2B.2 added the auth.users trigger that creates a profile row, so this
+-- fixture must not insert a second one: it only sets the display names the
+-- suite expects.
 insert into public.user_profiles (user_id, display_name)
 values
   ('11111111-1111-1111-1111-111111111111', 'Owner A'),
-  ('22222222-2222-2222-2222-222222222222', 'Owner B');
+  ('22222222-2222-2222-2222-222222222222', 'Owner B')
+on conflict (user_id) do update set display_name = excluded.display_name;
 
 insert into public.billing_accounts (id, owner_user_id, name)
 values

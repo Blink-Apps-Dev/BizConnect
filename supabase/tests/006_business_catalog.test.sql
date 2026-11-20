@@ -57,6 +57,11 @@ $$;
 
 create temporary table fixture (key text primary key, value uuid);
 
+-- The suite reads fixture ids from inside lives_ok/throws_ok blocks, which run
+-- as authenticated. Without this grant those calls fail with 42501 before they
+-- ever reach the function under test.
+grant select on fixture to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Businesses: A owns one, B owns two (second only because of a test plan row),
 -- C is a viewer on A's business.

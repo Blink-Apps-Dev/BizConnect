@@ -37,7 +37,7 @@ jobs:
       - name: Apply all migrations to a clean database
         run: npx --yes supabase@3.1.0 db reset --yes --no-seed
 
-      - name: Run the three pgTAP suites
+      - name: Run the pgTAP suites
         run: npx --yes supabase@3.1.0 test db
 
       - name: Stop the local Supabase stack

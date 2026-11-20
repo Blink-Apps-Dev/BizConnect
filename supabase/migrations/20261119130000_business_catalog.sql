@@ -57,12 +57,16 @@ create table if not exists public.business_products (
   -- and its history stay. There is no DELETE policy or grant on this table.
   archived_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  -- Two catalogue items in one business may not share a name, which is what
-  -- stops a double-submitted form from creating two identical rows.
-  constraint business_products_business_name_lower_key
-    unique (business_id, lower(btrim(name)))
+  updated_at timestamptz not null default now()
 );
+
+-- Two catalogue items in one business may not share a name, which is what
+-- stops a double-submitted form from creating two identical rows. This is a
+-- unique index rather than a table constraint because PostgreSQL only accepts
+-- plain column names in UNIQUE constraints, not the lower(btrim(name))
+-- expression the case-insensitive rule needs. A duplicate still raises 23505.
+create unique index if not exists business_products_business_name_lower_key
+  on public.business_products (business_id, lower(btrim(name)));
 
 create index if not exists business_products_business_created_idx
   on public.business_products (business_id, created_at desc);

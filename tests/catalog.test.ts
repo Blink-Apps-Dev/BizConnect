@@ -1244,7 +1244,13 @@ describe("M10.2C.2 database migration", () => {
   it("adds the indexes and checks the catalogue needs", () => {
     const sql = readSource(migrationPath);
     assert.match(sql, /business_products_business_created_idx/);
-    assert.match(sql, /unique \(business_id, lower\(btrim\(name\)\)\)/);
+    // A UNIQUE table constraint cannot take an expression, so the
+    // case-insensitive name rule must be a unique index (see the migration).
+    assert.match(
+      sql,
+      /create unique index if not exists business_products_business_name_lower_key\s*\n\s*on public\.business_products \(business_id, lower\(btrim\(name\)\)\)/,
+    );
+    assert.doesNotMatch(sql, /constraint [a-z_]+\s*\n?\s*unique \(/i);
     assert.match(sql, /currency text not null default 'INR' check \(currency ~ '\^\[A-Z\]\{3\}\$'\)/);
     assert.match(sql, /item_type public\.business_item_type not null default 'product'/);
   });
