@@ -12,6 +12,7 @@ import { LeadsView } from "@/app/components/views/LeadsView";
 import { CustomersView } from "@/app/components/views/CustomersView";
 import { ActivityView } from "@/app/components/views/ActivityView";
 import { KnowledgeCentreView } from "@/app/components/views/KnowledgeCentreView";
+import { ConnectionsView } from "@/app/components/views/ConnectionsView";
 import { MarketplaceView } from "@/app/components/views/MarketplaceView";
 import { AIHubView } from "@/app/components/views/AIHubView";
 import { ChatView } from "@/app/components/views/ChatView";
@@ -28,6 +29,7 @@ const VIEWS = {
   customers: CustomersView,
   activity: ActivityView,
   knowledge: KnowledgeCentreView,
+  social: ConnectionsView,
   marketplace: MarketplaceView,
   ai: AIHubView,
   chat: ChatView,

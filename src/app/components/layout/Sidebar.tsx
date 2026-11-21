@@ -14,6 +14,7 @@ import {
   Target,
   Activity,
   BookOpen,
+  Plug,
 } from "lucide-react";
 import { useApp, type ViewId } from "@/app/context/AppContext";
 import { useAuth } from "@/app/context/AuthContext";
@@ -30,6 +31,7 @@ const NAV: { id: ViewId; label: string; icon: typeof Home }[] = [
   { id: "customers", label: "Customers", icon: Users },
   { id: "activity", label: "Activity", icon: Activity },
   { id: "knowledge", label: "Knowledge", icon: BookOpen },
+  { id: "social", label: "Connections", icon: Plug },
   { id: "marketplace", label: "Marketplace", icon: Store },
   { id: "ai", label: "AI", icon: Sparkles },
   { id: "chat", label: "Chat", icon: MessageCircle },
@@ -117,6 +119,11 @@ export function Sidebar() {
               {item.id === "knowledge" && (
                 <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#ECFDF5] text-[#047857]">
                   KB
+                </span>
+              )}
+              {item.id === "social" && (
+                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FEF3C7] text-[#B45309]">
+                  Beta
                 </span>
               )}
               {item.id === "activity" && unreadNotifications > 0 && (

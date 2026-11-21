@@ -117,3 +117,57 @@ client-side only and requires the server/membership architecture documented in
 `docs/PRODUCT_STATUS.md` before a switcher is built. Chat/Orgs/AI chat and several
 Feed controls remain session-only or inert; these are listed explicitly rather
 than presented as finished.
+
+## M10.3 — Social Connections Hub (honest integration foundation)
+
+**Status: implemented and verified. No external account is connected, and this
+milestone did not start one.**
+
+- **Provider registry.** `src/lib/social/providers.ts` is the single source of
+  truth for Instagram, WhatsApp, Facebook, YouTube, LinkedIn and X: official
+  name, blurb, account requirement, three capabilities, enablement preview,
+  verified official docs URL and brand colour. Honesty is two-axis — what the
+  platform's own API allows (`official | restricted | none`) is recorded
+  separately from how far BizConnect's connector has got (`beta | coming-soon`),
+  so a card can never imply a capability the build has.
+- **Connection model.** `src/lib/social/connection.ts` resolves a record against
+  the registry into status, headline, detail and the actions that status
+  actually supports. A `connected` claim needs evidence — a provider-named
+  account label *and* an ISO-8601 timestamp — or it is downgraded and its label
+  is dropped; credential-shaped fields are rejected on ingest. Records are
+  scoped by `businessId`, and a missing business resolves to nothing rather
+  than to everything.
+- **Official marks, no new dependency.** `src/app/components/brands/marks.ts`
+  carries the platforms' own glyph geometry as path data, drawn in
+  `currentColor` inside a brand-coloured tile (`ProviderMark.tsx`). The map is
+  keyed by `SocialProviderId`, so a registry entry without a mark is a compile
+  error.
+- **Hub.** `ConnectionsView.tsx` plus `ConnectionCard.tsx` and
+  `ConnectionDialog.tsx`: title and explanation, honesty banner, connected /
+  not-connected / beta / coming-soon overview, filter chips with counts, a
+  useful empty state, per-platform capability table captioned as the platform's
+  rules, what a connection would enable, and what BizConnect will not do. The
+  dialog behind Connect/Reconnect/Manage has no form, no input and no success
+  state — it lists what is missing and links to the official docs. `Modal`
+  gained an optional `labelId` so the dialog card carries the dialog semantics.
+- **Wiring.** `social` added to `ViewId`, `BG_THEMES`, `page.tsx` VIEWS, the
+  desktop sidebar (with a Beta pill) and the Profile workspace tile that routes
+  there on a phone. Community, Chat, the Business Inbox and the AI assistant are
+  untouched, and the hub says out loud that they stay separate.
+- **Verification.** `npm test` 544/544 (68 new in `tests/social.test.ts`),
+  `npm run typecheck` clean, `npm run build` OK, `git diff --check` clean.
+  101 production-browser checks at 1440px and 390px over CDP: six cards with
+  drawn glyphs in the platform's own colour, all "Not connected", overview
+  0/6/3/3, filter and empty states, dialog content/focus/Escape/backdrop,
+  `rel="noopener noreferrer"` on every docs link, official doc hosts only, no
+  horizontal overflow, Connect controls hit-testable above the mobile nav, and
+  Feed/Marketplace/Inbox regressions. No console errors.
+
+**Limitations.** Nothing can be connected: there is no approved OAuth app, no
+provider credentials or redirect URLs, and no server-side place to keep a token,
+so the hub resolves `NO_CONNECTIONS` against no business and every card reads
+"Not connected". The connection-record shape, ingest validation and business
+scoping exist as a pure layer ready for a real table and endpoint, but no
+connection is stored, read or persisted anywhere. Capability notes describe the
+platforms' documented products at documentation altitude — no endpoint,
+permission string, rate limit or price was asserted.

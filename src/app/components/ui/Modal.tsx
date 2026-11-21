@@ -12,6 +12,11 @@ interface ModalProps {
   className?: string;
   /** Hide the X button (used by the onboarding quiz) */
   hideClose?: boolean;
+  /**
+   * Id of the heading inside `children`. When set, the dialog card carries the
+   * dialog semantics and is labelled by that heading.
+   */
+  labelId?: string;
 }
 
 export function Modal({
@@ -20,6 +25,7 @@ export function Modal({
   children,
   className = "max-w-2xl",
   hideClose = false,
+  labelId,
 }: ModalProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -55,6 +61,9 @@ export function Modal({
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
             transition={{ type: "spring", damping: 26, stiffness: 320 }}
             className={`relative w-full ${className} bg-white border border-[#E2E8F0] rounded-3xl shadow-[0_24px_64px_-16px_rgba(15,23,42,0.25)] my-auto`}
+            role={labelId ? "dialog" : undefined}
+            aria-modal={labelId ? true : undefined}
+            aria-labelledby={labelId}
           >
             {!hideClose && (
               <button
