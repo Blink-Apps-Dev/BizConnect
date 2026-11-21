@@ -78,10 +78,11 @@ $$;
 
 create temporary table fixture (key text primary key, value uuid);
 
--- The suite reads fixture ids from inside lives_ok/throws_ok blocks, which run
--- as authenticated. Without this grant those calls fail with 42501 before they
--- ever reach the function under test.
-grant select on fixture to authenticated;
+-- The suite reads fixture ids from inside lives_ok/throws_ok bodies, which run
+-- as the role under test — authenticated for the staff paths, anon for the
+-- public submission path. Without this grant those calls fail with 42501 before
+-- they ever reach the function under test.
+grant select on fixture to authenticated, anon;
 
 -- Two businesses, created through the committed RPC so the tenancy rows are
 -- real. The suite then pins the handles it needs, because create_business()
@@ -803,13 +804,15 @@ select lives_ok(
   'an agent can record a reply'
 );
 
+reset role;
+
+-- Captured as the suite owner: the fixture table is test scaffolding, and the
+-- member under test needs no write privilege on it.
 insert into fixture (key, value)
 select 'reply_1', m.id
 from public.enquiry_messages m
 where m.enquiry_id = (select value from fixture where key = 'enq_1')
   and m.author_kind = 'business';
-
-reset role;
 
 select is(
   (select count(*)::int from public.enquiry_messages m
@@ -1137,7 +1140,7 @@ select throws_ok(
 
 select throws_ok(
   $$ select * from public.update_lead_status(
-       (select value from fixture where key = 'enq_1'), 'closed'
+       (select value from fixture where key = 'lead_2'), 'archived'
      ) $$,
   '22023',
   'invalid_lead_status',
