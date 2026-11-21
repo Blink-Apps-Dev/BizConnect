@@ -32,6 +32,7 @@ import type {
 } from "@/lib/businesses/service";
 import { BusinessProfileCard } from "@/app/components/businesses/BusinessProfileCard";
 import { BusinessProductsPanel } from "@/app/components/businesses/BusinessProductsPanel";
+import { EnquiryComposer } from "@/app/components/enquiries/EnquiryComposer";
 import {
   INPUT_CLASS,
   readErrorMessage,
@@ -282,11 +283,12 @@ function CreateBusinessForm({
 /* Business detail                                                    */
 /* ------------------------------------------------------------------ */
 
-type BusinessSection = "overview" | "catalogue";
+type BusinessSection = "overview" | "catalogue" | "enquiries";
 
 const BUSINESS_SECTIONS: { id: BusinessSection; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "catalogue", label: "Products & services" },
+  { id: "enquiries", label: "Enquiries" },
 ];
 
 function BusinessDetail({
@@ -331,11 +333,27 @@ function BusinessDetail({
 
       {section === "overview" ? (
         <BusinessProfileCard business={business} onSaved={onSaved} />
-      ) : (
+      ) : section === "catalogue" ? (
         <BusinessProductsPanel
           businessId={business.id}
           businessCurrency={business.currency}
           role={business.role}
+        />
+      ) : business.handle.length === 0 ? (
+        <Card className="p-6">
+          <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            No enquiry address yet
+          </h2>
+          <p className="text-sm text-slate-600 mt-1.5">
+            An enquiry is filed against a business handle, and this business does not have
+            one. Set the handle on the Overview tab first.
+          </p>
+        </Card>
+      ) : (
+        <EnquiryComposer
+          businessId={business.id}
+          businessHandle={business.handle}
+          businessName={business.name}
         />
       )}
     </div>

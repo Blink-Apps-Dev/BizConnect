@@ -171,3 +171,74 @@ scoping exist as a pure layer ready for a real table and endpoint, but no
 connection is stored, read or persisted anywhere. Capability notes describe the
 platforms' documented products at documentation altitude — no endpoint,
 permission string, rate limit or price was asserted.
+
+## M10.4 — Complete Business Inbox and lead pipeline
+
+**Status: implemented and verified; the migration is authored, not applied.**
+
+- **One Inbox, two record stores.** `InboxView.tsx` keeps its single view and
+  adds a visible `Demo workspace / Live business` switch (`InboxSourceSwitch`).
+  The demo side is the existing seeded localStorage CRM, untouched; the live
+  side (`LiveEnquiriesSection.tsx`) renders only records the API returns for a
+  business on the signed-in account. No second Inbox was created.
+- **Pipeline surface.** `EnquiryPipelinePanel.tsx` reads
+  `GET /api/businesses/{id}/enquiries` and shows thread history, the customer
+  and catalogue-product context already stored on the enquiry, the grounded
+  draft with its source list, owner approve/edit/reject, the recorded reply, the
+  enquiry status control and a four-stage `Lead pipeline` strip
+  (**New / In Progress / Converted / Closed**) with per-stage counts and the
+  transitions `pipeline_transition_is_allowed` permits. Loading, empty, error
+  and success states are all rendered, plus a business picker for a multi-
+  business account.
+- **Entry point.** `EnquiryComposer.tsx` mounts as the Business → Enquiries tab
+  and posts only to `POST /api/enquiries`; the handle comes from the loaded
+  business and a business without one gets an explicit "No enquiry address yet"
+  card. Submission is validated twice (client then server, then again inside the
+  database), and the reference to a product is checked against the catalogue.
+- **Server layer.** `src/lib/enquiries/` splits into `validation.ts` (field
+  ladder, `PIPELINE_STATUSES`, 3-per-10-minutes limits), `service.ts`
+  (`loadPipeline`, `replyToEnquiry`, `changeEnquiryStatus`, `changeLeadStatus`,
+  `submitEnquiry`, `classifyEnquiryError`, `assembleThreads`), `endpoints.ts`
+  (method / content-type / same-origin / body-size guards and the typed error
+  responses), `client-adapter.ts` (RLS-scoped selects plus the four RPCs) and
+  `drafting.ts`. Five thin `route.ts` handlers force-dynamic-mount it.
+- **Drafting stays deterministic.** `drafting.ts` reuses `detectIntent` and the
+  stored catalogue/knowledge rows; it quotes a price only from
+  `price_minor_units`, cites the source rows it used, and escalates with no
+  invented detail when nothing grounded answers the question. The UI labels it
+  the rule-based assistant, never a live model, and a reply is only recorded
+  after the owner approves: "Recorded in BizConnect only · not sent to any
+  platform."
+- **Database.** One new ordered migration,
+  `20261121120000_enquiry_pipeline.sql`: a `pipeline_status` enum, five tables
+  (`business_customers`, `enquiries`, `enquiry_messages`, `leads`,
+  `enquiry_activity`) with FKs to the existing `businesses`/`business_members`/
+  `business_products` and indexes on every read path. Money is integer minor
+  units. RLS is enabled on all five with **no** FORCE/RLS BYPASS, table grants
+  are revoked from `anon` and `authenticated` and re-granted as column-level
+  minimums; ten named policies scope every statement by membership (select) or
+  staff role (write). Reads run `SECURITY INVOKER`; the one anon-executable
+  function is `submit_enquiry`, which returns only the new id and status and
+  enforces the rate limit and duplicate check in-database. `reply_to_enquiry`
+  cannot mark anything converted — conversion is a separate, authorised status
+  change. No service-role client exists anywhere in the request path.
+- **Verification.** `npm test` 660/660 (116 new in `tests/enquiries.test.ts`),
+  `npm run typecheck` clean, `npm run build` OK, `git diff --check` clean.
+  33/33 production-browser checks over CDP at 1440px and 390px: the switch, the
+  demo threads, the live header and "written by the API" note, honest
+  degradation without an account or database (no invented pipeline), the five
+  endpoints refusing with `pipeline_not_configured` / 405 rather than fake
+  success, and no horizontal overflow or console errors.
+
+**Limitations.** The pgTAP suite `supabase/tests/007_enquiry_pipeline.test.sql`
+is written and wired into `database-verification.yml` (which resets a clean
+local stack, applies every migration and runs `supabase test db`) but did not
+execute here: the Docker engine on this machine returns 500 and neither the
+Supabase CLI nor `psql` is installed, so no claim about its results is made.
+Nothing was applied to the hosted project and its configuration was not
+touched, per the milestone rules — consequently the live pipeline could not be
+browser-driven against real stored rows; the UI was proven to mount, switch,
+gate and degrade, not to read a populated table. The public composer files
+against a business handle from the signed-in Business screen only: there is no
+anonymous storefront page posting to it yet. External platforms remain
+unconnected, so a reply is recorded in BizConnect and sent nowhere.

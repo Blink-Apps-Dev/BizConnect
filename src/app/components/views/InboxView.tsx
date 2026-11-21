@@ -53,6 +53,7 @@ import {
 import { ENQUIRY_SCENARIOS } from "@/lib/workspace/scenarios";
 import { formatInr, formatRelative, truncate } from "@/lib/domain/format";
 import { Avatar, Badge, Button, Card, Pill, TextArea } from "@/components/ui";
+import { LiveEnquiriesSection } from "@/app/components/enquiries/LiveEnquiriesSection";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 
 /* ------------------------------------------------------------------ */
@@ -781,6 +782,54 @@ function ActivityPanel({ conversationId }: { conversationId: string }) {
 /* View                                                               */
 /* ------------------------------------------------------------------ */
 
+type InboxSource = "demo" | "live";
+
+/**
+ * The Inbox is one surface with two record stores. The demo workspace is this
+ * browser's seeded CRM; the live source is what the API returns for a business
+ * on the signed-in account. Keeping the choice visible is what stops a demo
+ * thread from being mistaken for a stored enquiry.
+ */
+function InboxSourceSwitch({
+  source,
+  onPick,
+}: {
+  source: InboxSource;
+  onPick: (source: InboxSource) => void;
+}) {
+  return (
+    <div
+      className="mt-3 flex items-center gap-1.5"
+      role="group"
+      aria-label="Inbox source"
+    >
+      {(
+        [
+          { id: "demo", label: "Demo workspace" },
+          { id: "live", label: "Live business" },
+        ] as const
+      ).map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          aria-pressed={source === option.id}
+          onClick={() => onPick(option.id)}
+          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+            source === option.id
+              ? "bg-[#0F172A] text-white"
+              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+      <span className="text-[10px] text-slate-400">
+        {source === "demo" ? "this browser" : "your account"}
+      </span>
+    </div>
+  );
+}
+
 export function InboxView() {
   const {
     state,
@@ -795,6 +844,7 @@ export function InboxView() {
     resetWorkspace,
   } = useWorkspace();
 
+  const [source, setSource] = useState<InboxSource>("demo");
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [query, setQuery] = useState("");
   const [scenarioId, setScenarioId] = useState(ENQUIRY_SCENARIOS[0].id);
@@ -809,6 +859,14 @@ export function InboxView() {
     conversations.find((c) => c.id === focusConversationId) ?? conversations[0] ?? null;
 
   const messages = selected ? messagesForConversation(state, selected.id) : [];
+
+  if (source === "live") {
+    return (
+      <div className="h-[calc(100dvh-3.5rem)] lg:h-screen overflow-y-auto bg-slate-50/40">
+        <LiveEnquiriesSection onBack={() => setSource("demo")} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden">
@@ -826,6 +884,8 @@ export function InboxView() {
               {plan.name}
             </Badge>
           </div>
+
+          <InboxSourceSwitch source={source} onPick={setSource} />
 
           <div className="mt-2">
             <WorkspaceTabs />
