@@ -212,8 +212,9 @@ permission string, rate limit or price was asserted.
 - **Database.** One new ordered migration,
   `20261121120000_enquiry_pipeline.sql`: a `pipeline_status` enum, five tables
   (`business_customers`, `enquiries`, `enquiry_messages`, `leads`,
-  `enquiry_activity`) with FKs to the existing `businesses`/`business_members`/
-  `business_products` and indexes on every read path. Money is integer minor
+  `enquiry_activity`) with FKs to the existing `businesses`,
+  `business_memberships` and `business_products`, plus indexes on every read
+  path. Money is integer minor
   units. RLS is enabled on all five with **no** FORCE/RLS BYPASS, table grants
   are revoked from `anon` and `authenticated` and re-granted as column-level
   minimums; ten named policies scope every statement by membership (select) or
@@ -228,17 +229,21 @@ permission string, rate limit or price was asserted.
   demo threads, the live header and "written by the API" note, honest
   degradation without an account or database (no invented pipeline), the five
   endpoints refusing with `pipeline_not_configured` / 405 rather than fake
-  success, and no horizontal overflow or console errors.
+  success, and no horizontal overflow or console errors. The CI job
+  `database-verification.yml` resets a clean local stack, applies every
+  migration and runs all seven pgTAP suites: `007_enquiry_pipeline.test.sql`
+  now passes with its full 121 assertions. It took a follow-up commit to get
+  there — the suite had not granted the roles under test read access to its own
+  fixture table (so two reference-validation checks died on 42501 before
+  reaching `submit_enquiry`, and the file aborted partway), and one lead
+  assertion was checking a status that is actually valid.
 
-**Limitations.** The pgTAP suite `supabase/tests/007_enquiry_pipeline.test.sql`
-is written and wired into `database-verification.yml` (which resets a clean
-local stack, applies every migration and runs `supabase test db`) but did not
-execute here: the Docker engine on this machine returns 500 and neither the
-Supabase CLI nor `psql` is installed, so no claim about its results is made.
-Nothing was applied to the hosted project and its configuration was not
-touched, per the milestone rules — consequently the live pipeline could not be
-browser-driven against real stored rows; the UI was proven to mount, switch,
-gate and degrade, not to read a populated table. The public composer files
-against a business handle from the signed-in Business screen only: there is no
-anonymous storefront page posting to it yet. External platforms remain
-unconnected, so a reply is recorded in BizConnect and sent nowhere.
+**Limitations.** Nothing in this milestone was applied to the hosted Supabase
+project and its configuration was not touched, as the rules require, so the
+live pipeline was never browser-driven against real stored rows: the UI is
+proven to mount, switch sources, gate and degrade honestly, while the SQL
+semantics are proven in CI rather than here. The public composer files against
+a business handle from the signed-in Business screen only — no anonymous
+storefront page posts to it yet. External platforms remain unconnected, so a
+reply is recorded inside BizConnect and sent nowhere, and the assistant stays
+the deterministic drafter rather than a live model.
