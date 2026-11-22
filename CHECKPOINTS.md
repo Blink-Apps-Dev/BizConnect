@@ -325,3 +325,13 @@ the deterministic drafter rather than a live model.
   `database-verification.yml` job is where `008_financial_records.test.sql`
   (95 assertions) runs; there is no Docker, `psql` or Supabase CLI here, so its
   result is not claimed as local.
+- **Verification follow-up (the pgTAP suite needed a fix).** The first CI run of
+  the M10.5 commit aborted in `008_financial_records.test.sql` —
+  `ERROR: function ok(text, unknown) does not exist` plus
+  `Bad plan. You planned 95 tests but ran 10`. Cause: four schema assertions
+  were written as `select ok(has_table(...), '...')`, but `has_table`,
+  `has_column` and `has_index` return a text diagnostic, not a boolean — unlike
+  the `has_*_privilege` family, which really is boolean and stays wrapped (that
+  is the pattern `007_enquiry_pipeline.test.sql` proves). They are now called
+  directly with the description as their last argument, and the suite still
+  issues exactly 95 assertions.

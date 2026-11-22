@@ -268,15 +268,9 @@ where l.business_id = (select value from fixture where key = 'biz_b');
 -- 1. The shape of the ledger, and who may touch it
 -- ---------------------------------------------------------------------------
 
-select ok(
-  has_table('public', 'financial_transactions'),
-  'the ledger table exists'
-);
+select has_table('public', 'financial_transactions', 'the ledger table exists');
 
-select ok(
-  has_column('public', 'financial_transactions', 'amount_minor_units'),
-  'money is stored in minor units'
-);
+select has_column('public', 'financial_transactions', 'amount_minor_units', 'money is stored in minor units');
 
 select is(
   (select data_type from information_schema.columns
@@ -296,15 +290,9 @@ select is(
   'a period is a pair of calendar days, so the day column is a date'
 );
 
-select ok(
-  has_column('public', 'financial_transactions', 'currency'),
-  'every row names its own currency'
-);
+select has_column('public', 'financial_transactions', 'currency', 'every row names its own currency');
 
-select ok(
-  has_index('public', 'financial_transactions', 'financial_transactions_lead_sale_key'),
-  'one lead can carry only one sale'
-);
+select has_index('public', 'financial_transactions', 'financial_transactions_lead_sale_key', 'one lead can carry only one sale');
 
 select ok(
   exists (
