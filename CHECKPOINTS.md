@@ -334,4 +334,6 @@ the deterministic drafter rather than a live model.
   the `has_*_privilege` family, which really is boolean and stays wrapped (that
   is the pattern `007_enquiry_pipeline.test.sql` proves). They are now called
   directly with the description as their last argument, and the suite still
-  issues exactly 95 assertions.
+  issues exactly 95 assertions. CI run 45049284713 (`1350865`) is green on both
+  jobs: `008_financial_records.test.sql ......... ok`, `Files=8, Tests=330,
+  Result: PASS`, and `Application tests and typecheck` ✓.
