@@ -1611,14 +1611,19 @@ describe("enquiry client adapter", () => {
 const MIGRATION = "supabase/migrations/20261121120000_enquiry_pipeline.sql";
 
 describe("enquiry migration", () => {
-  it("is one new ordered file with a matching pgTAP suite", () => {
+  it("is one ordered file with a matching pgTAP suite", () => {
     assert.equal(exists(MIGRATION), true);
     assert.equal(exists("supabase/tests/007_enquiry_pipeline.test.sql"), true);
     const files = fs
       .readdirSync(path.join(REPO_ROOT, "supabase/migrations"))
       .filter((name) => /^\d{14}_/.test(name))
       .sort();
-    assert.equal(files.at(-1), path.basename(MIGRATION));
+    // M10.5 adds the financial ledger as the file immediately after this one.
+    // History is only ever appended to, so the two stay in this order.
+    assert.deepEqual(files.slice(-2), [
+      path.basename(MIGRATION),
+      "20261122120000_financial_records.sql",
+    ]);
   });
 
   it("creates the five business-scoped tables and one shared enum", () => {

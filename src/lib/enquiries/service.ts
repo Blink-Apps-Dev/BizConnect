@@ -19,6 +19,7 @@
  * nothing from the provider reaches the browser verbatim.
  */
 
+import { rowToMinorUnits } from "../catalog/validation";
 import { isUuid } from "../businesses/validation";
 import {
   isEnquiryId,
@@ -216,22 +217,6 @@ function toIsoOrNull(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
 }
 
-/**
- * PostgREST may serialise a bigint as a JSON number or a string, so both are
- * accepted. Anything that is not a safe non-negative integer is unusable and is
- * reported as missing rather than coerced through parseFloat.
- */
-function toMinorUnits(value: unknown): number | null {
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value >= 0 ? value : null;
-  }
-  if (typeof value === "string" && /^\d{1,15}$/.test(value)) {
-    const parsed = Number(value);
-    return Number.isSafeInteger(parsed) ? parsed : null;
-  }
-  return null;
-}
-
 function toStatus(value: unknown): PipelineStatus {
   return isPipelineStatus(value) ? value : "new";
 }
@@ -254,7 +239,7 @@ export function parseEnquiryItem(row: unknown): EnquiryItem | null {
   if (!record) return null;
   const id = asString(record.id);
   if (id.length === 0) return null;
-  const priceMinorUnits = toMinorUnits(record.price_minor_units) ?? 0;
+  const priceMinorUnits = rowToMinorUnits(record.price_minor_units) ?? 0;
   return {
     id,
     name: asString(record.name, "Catalogue item"),
@@ -328,7 +313,7 @@ export function parseEnquiryLead(row: unknown): EnquiryLead | null {
     id,
     enquiryId,
     status: toStatus(record.status),
-    valueMinorUnits: toMinorUnits(record.value_minor_units) ?? 0,
+    valueMinorUnits: rowToMinorUnits(record.value_minor_units) ?? 0,
     currency: asString(record.currency, "INR"),
     convertedAt: toIsoOrNull(record.converted_at),
     updatedAt: toIsoOrNull(record.updated_at),

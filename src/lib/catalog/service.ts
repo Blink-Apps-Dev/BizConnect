@@ -11,6 +11,7 @@
  */
 
 import {
+  rowToMinorUnits,
   validateProductInput,
   type ProductFieldError,
   type ProductInput,
@@ -79,22 +80,6 @@ function toIsoOrNull(value: unknown): string | null {
   return value;
 }
 
-/**
- * PostgREST may serialise a bigint as a JSON number or as a string, so both are
- * accepted. A value that is not a safe non-negative integer is treated as
- * unusable rather than coerced through `parseFloat`.
- */
-function toMinorUnits(value: unknown): number | null {
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value >= 0 ? value : null;
-  }
-  if (typeof value === "string" && /^\d{1,15}$/.test(value)) {
-    const parsed = Number(value);
-    return Number.isSafeInteger(parsed) ? parsed : null;
-  }
-  return null;
-}
-
 export function parseProduct(row: unknown): BusinessProduct | null {
   const record = asRecord(row);
   if (!record) return null;
@@ -102,7 +87,7 @@ export function parseProduct(row: unknown): BusinessProduct | null {
   const id = asString(record.id);
   if (id.length === 0) return null;
 
-  const priceMinorUnits = toMinorUnits(record.price_minor_units);
+  const priceMinorUnits = rowToMinorUnits(record.price_minor_units);
   if (priceMinorUnits === null) return null;
 
   return {

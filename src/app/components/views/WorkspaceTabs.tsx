@@ -11,6 +11,7 @@ const TABS: Array<{ id: ViewId; label: string }> = [
   { id: "customers", label: "Customers" },
   { id: "activity", label: "Activity" },
   { id: "knowledge", label: "Knowledge" },
+  { id: "finance", label: "Finance" },
 ];
 
 /**

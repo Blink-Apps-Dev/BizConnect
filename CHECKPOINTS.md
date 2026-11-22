@@ -247,3 +247,81 @@ a business handle from the signed-in Business screen only — no anonymous
 storefront page posts to it yet. External platforms remain unconnected, so a
 reply is recorded inside BizConnect and sent nowhere, and the assistant stays
 the deterministic drafter rather than a live model.
+
+## M10.5 — Financial Intelligence
+
+**Status: implemented and verified; the migration is authored, not applied.**
+
+- **One dashboard, two record sources.** `FinanceView.tsx` owns the single
+  financial surface and switches visibly between `Demonstration dataset` and
+  `Stored ledger`, both rendered by the same `FinanceDashboard.tsx`. No second
+  dashboard, no second charting page: one navigation entry in `Sidebar`,
+  `WorkspaceTabs`, `BG_THEMES`, `page.tsx` and the Profile workspace tiles.
+- **Money rules.** `src/lib/finance/` holds them: `money.ts` (integer minor
+  units, string grouping, no float anywhere, `divideRoundHalfUp`,
+  `basisPoints`, `rowToMinorUnits` shared with the catalogue and enquiry
+  parsers), `period.ts` (inclusive calendar-day windows, month buckets,
+  `previousPeriod`), `validation.ts` (field ladder, date bounds, body limit),
+  `report.ts` (`buildFinancialReport` → totals, per-currency groups, monthly
+  series, revenue by item, expenses by category, comparison, insights,
+  `unusableCount`), `demo.ts`, `service.ts`, `endpoints.ts`,
+  `client-adapter.ts`. Two currencies are two labelled groups; they are never
+  added together, because the product has no exchange rate.
+- **A lead is still not income.** Nothing in the financial layer reads
+  `leads.value_minor_units`: `FinanceLeadRef` carries an id and a status only,
+  the pipeline is used for counts and context, and demo leads map `WON` to a
+  *converted count* with no amount. Sales are recorded by the owner; a status
+  change writes no money row, and no database trigger turns one into a
+  transaction. The dashboard header and every hidden chart table say so.
+- **Charts are hand-built and accessible.** `FinanceCharts.tsx` draws the
+  monthly trend and the breakdown bars with plain SVG/divs (no new
+  dependency), each with a `figcaption` legend, an explicit axis-truncation
+  note, a keyboard-scrollable `overflow-x-auto` group, and a clipped
+  `sr-only` data table whose numbers are the same `formatMinorUnits` strings
+  the report produced. Empty periods render a refusal card, never a zero line;
+  comparisons render only when the previous window actually held records.
+- **Demonstration figures stay fictional and labelled.** `demo.ts` derives rows
+  from a fixed table for `today` — deterministic, stable ids, no `Math.random`,
+  no clock. Rows are derived, never written into the ledger, and every surface
+  that shows them is labelled `demonstration`. `buildFinancialReport` refuses a
+  request that mixes demo and stored rows (`mixed_sources`), so a fictional
+  amount cannot enter a real total. Records a person adds through the demo form
+  live in a separate localStorage overlay keyed by business id, with a
+  content-derived id, so refreshing cannot double-seed and filing the same sale
+  twice creates no second row.
+- **The assistant is a rule layer, and says so.** `assistant.ts` answers from
+  the report object only — no arithmetic, no `new Date`, no fetch, no storage,
+  no Supabase import (asserted by source guards). Named items, categories and
+  months win over generic money words; unanswered or non-financial questions get
+  a refusal; a missing previous window is explained instead of padded with a
+  percentage; `ASSISTANT_DISCLAIMER` states it is deterministic and not a live
+  model.
+- **Database.** One new ordered migration,
+  `20261122120000_financial_records.sql`: exactly one table,
+  `public.financial_transactions` (kind `sale`/`expense`, `amount_minor_units`
+  bigint with the same ceiling as the catalogue, explicit `currency`,
+  `occurred_on` date, `title`, optional `product_id`/`lead_id`, fixed expense
+  categories, `recorded_by`), insert-only (no UPDATE/DELETE grant or policy),
+  a partial unique index for one sale per lead, five indexes on the read paths,
+  RLS with `is_business_member` for reads and `is_business_staff` for writes,
+  revoke-then-column-grants, no anon access, and the `SECURITY INVOKER`
+  `record_financial_transaction()` RPC that re-validates every field and
+  resolves each reference inside the caller's own business. Historical
+  migrations are untouched and nothing was applied to the hosted project.
+- **Verification.** `npm test` 863/863 (185 finance tests across
+  `tests/finance.test.ts`, `tests/finance-api.test.ts`,
+  `tests/finance-assistant.test.ts`), `npx tsc --noEmit` clean,
+  `npm run build` OK with both finance routes, `git diff --check` clean.
+  62/62 production-browser checks over CDP at 1440px and 390px: the five money
+  metrics, period presets and a custom range, the empty-period refusal, the
+  multi-currency notice, charts and hidden tables, the demo record form (the
+  headline total grew by exactly the amount filed, a repeat created no second
+  row), the assistant answering/refusing, stored mode degrading honestly
+  without a configured project, an injected foreign-business overlay row staying
+  invisible, and no horizontal overflow or console errors at phone width. That
+  last check found a real bug: `sr-only` on a `<table>` keeps the table's
+  min-content width and forced Chrome to zoom the 390px page out to 514px, so
+  the tables are now wrapped in a clipped `sr-only` div. The CI
+  `database-verification.yml` job is where `008_financial_records.test.sql`
+  (95 assertions) runs; there is no Docker, `psql` or Supabase CLI here, so its
+  result is not claimed as local.

@@ -127,6 +127,25 @@ export function toMoneyInputValue(minorUnits: number): string {
 }
 
 /**
+ * Reads an integer minor-unit column out of a database row.
+ *
+ * PostgREST may serialise a bigint as a JSON number or as a string, so both are
+ * accepted. Anything that is not a safe non-negative integer is reported as
+ * unusable rather than coerced through `parseFloat`: a financial figure that
+ * quietly changed scale is worse than a missing one.
+ */
+export function rowToMinorUnits(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }
+  if (typeof value === "string" && /^\d{1,15}$/.test(value)) {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+/**
  * Formats integer minor units for display using string grouping only, so
  * "125050" and "INR" become "1,250.50 INR" with no rounding step.
  */
@@ -140,7 +159,8 @@ export function formatMinorUnits(minorUnits: number, currency: string): string {
   return `${negative ? "-" : ""}${whole}.${fraction} ${code}`;
 }
 
-const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+/** Mirrors the database check on every money column: three uppercase letters. */
+export const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 
 function validateName(value: unknown): { ok: true; value: string } | { ok: false; error: string } {
   if (typeof value !== "string") {

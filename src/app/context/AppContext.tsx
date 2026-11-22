@@ -94,6 +94,7 @@ export type ViewId =
   | "customers"
   | "activity"
   | "knowledge"
+  | "finance"
   | "social"
   | "marketplace"
   | "ai"
@@ -122,6 +123,7 @@ export const BG_THEMES: Record<ViewId, string> = {
   customers: "radial-gradient(ellipse at 22% 18%, rgba(16,185,129,0.13) 0%, transparent 55%), radial-gradient(ellipse at 78% 12%, rgba(14,165,233,0.11) 0%, transparent 50%), radial-gradient(ellipse at 50% 95%, rgba(79,70,229,0.10) 0%, transparent 55%)",
   activity: "radial-gradient(ellipse at 35% 15%, rgba(124,58,237,0.12) 0%, transparent 55%), radial-gradient(ellipse at 70% 30%, rgba(14,165,233,0.11) 0%, transparent 50%), radial-gradient(ellipse at 50% 100%, rgba(245,158,11,0.09) 0%, transparent 55%)",
   knowledge: "radial-gradient(ellipse at 30% 10%, rgba(16,185,129,0.12) 0%, transparent 55%), radial-gradient(ellipse at 75% 25%, rgba(79,70,229,0.11) 0%, transparent 50%), radial-gradient(ellipse at 45% 100%, rgba(14,165,233,0.09) 0%, transparent 55%)",
+  finance: "radial-gradient(ellipse at 28% 12%, rgba(5,150,105,0.13) 0%, transparent 55%), radial-gradient(ellipse at 76% 22%, rgba(79,70,229,0.11) 0%, transparent 50%), radial-gradient(ellipse at 45% 95%, rgba(245,158,11,0.10) 0%, transparent 55%)",
   social: "radial-gradient(ellipse at 28% 14%, rgba(124,58,237,0.13) 0%, transparent 55%), radial-gradient(ellipse at 78% 18%, rgba(14,165,233,0.11) 0%, transparent 50%), radial-gradient(ellipse at 40% 95%, rgba(236,72,153,0.09) 0%, transparent 55%)",
   marketplace: "radial-gradient(ellipse at 30% 20%, rgba(16,185,129,0.14) 0%, transparent 55%), radial-gradient(ellipse at 70% 80%, rgba(79,70,229,0.10) 0%, transparent 50%), radial-gradient(ellipse at 10% 90%, rgba(37,99,235,0.10) 0%, transparent 55%)",
   ai: "radial-gradient(ellipse at 50% 20%, rgba(124,58,237,0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(79,70,229,0.12) 0%, transparent 50%), radial-gradient(ellipse at 80% 60%, rgba(217,70,239,0.10) 0%, transparent 55%)",

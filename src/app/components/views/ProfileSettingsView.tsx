@@ -21,6 +21,7 @@ import {
   Smartphone,
   Globe,
   Plug,
+  LineChart,
 } from "lucide-react";
 import { useApp, type Role, formatHours } from "@/app/context/AppContext";
 import { useWorkspace } from "@/lib/workspace/store";
@@ -360,6 +361,7 @@ export function ProfileSettingsView() {
             { icon: Activity, label: "Activity Timeline", desc: "Recorded workspace events", color: "bg-[#FEF3C7] text-[#D97706]", onSelect: () => setActiveView("activity") },
             { icon: BookOpen, label: "Knowledge Centre", desc: "Products, services, policies & FAQs", color: "bg-[#ECFDF5] text-[#047857]", onSelect: () => setActiveView("knowledge") },
             { icon: Plug, label: "Social Connections", desc: "Platforms BizConnect can talk to", color: "bg-[#FEF3C7] text-[#B45309]", onSelect: () => setActiveView("social") },
+            { icon: LineChart, label: "Financial Intelligence", desc: "Recorded sales, expenses and profit", color: "bg-[#F0FDF4] text-[#059669]", onSelect: () => setActiveView("finance") },
             { icon: CreditCard, label: "Payment Methods", desc: "Saved demo payment methods", color: "bg-[#F5F3FF] text-[#7C3AED]", onSelect: () => document.getElementById("payment-methods")?.scrollIntoView({ behavior: "smooth", block: "start" }) },
           ].map((item) => {
             const Icon = item.icon;

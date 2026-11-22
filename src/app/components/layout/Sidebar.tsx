@@ -14,6 +14,7 @@ import {
   Target,
   Activity,
   BookOpen,
+  LineChart,
   Plug,
 } from "lucide-react";
 import { useApp, type ViewId } from "@/app/context/AppContext";
@@ -31,6 +32,7 @@ const NAV: { id: ViewId; label: string; icon: typeof Home }[] = [
   { id: "customers", label: "Customers", icon: Users },
   { id: "activity", label: "Activity", icon: Activity },
   { id: "knowledge", label: "Knowledge", icon: BookOpen },
+  { id: "finance", label: "Finance", icon: LineChart },
   { id: "social", label: "Connections", icon: Plug },
   { id: "marketplace", label: "Marketplace", icon: Store },
   { id: "ai", label: "AI", icon: Sparkles },
