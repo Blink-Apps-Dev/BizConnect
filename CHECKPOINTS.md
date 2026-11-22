@@ -308,7 +308,7 @@ the deterministic drafter rather than a live model.
   `record_financial_transaction()` RPC that re-validates every field and
   resolves each reference inside the caller's own business. Historical
   migrations are untouched and nothing was applied to the hosted project.
-- **Verification.** `npm test` 863/863 (185 finance tests across
+- **Verification.** `npm test` 863/863 (203 finance tests across
   `tests/finance.test.ts`, `tests/finance-api.test.ts`,
   `tests/finance-assistant.test.ts`), `npx tsc --noEmit` clean,
   `npm run build` OK with both finance routes, `git diff --check` clean.
