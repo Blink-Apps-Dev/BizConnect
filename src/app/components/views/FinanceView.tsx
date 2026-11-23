@@ -719,7 +719,9 @@ export function FinanceView() {
           </div>
         )}
 
-        {source.status === "loading" && (
+        {/* `selected` is null until a business is known, and the ledger is only ever requested for a
+            selected business, so this card would otherwise promise a read that never starts. */}
+        {source.status === "loading" && selected && (
           <Card className="p-6" aria-busy="true">
             <p className="text-sm text-slate-500">Loading the ledger…</p>
             <div className="mt-4 space-y-3" aria-hidden="true">

@@ -69,8 +69,17 @@ export default async function LoginPage({
         </div>
 
         <p className="text-center text-xs text-slate-400 mt-5">
-          Your session is held in secure cookies by the server. Nothing is stored in
-          this browser&apos;s local storage.
+          {authMode === "supabase" ? (
+            <>
+              Your sign-in session is held in cookies set by the server, not in this
+              browser&apos;s local storage.
+            </>
+          ) : (
+            <>
+              This demo has no account and no session. Its workspace lives in this
+              browser&apos;s local storage, and nothing is sent to any platform.
+            </>
+          )}
         </p>
       </div>
     </main>

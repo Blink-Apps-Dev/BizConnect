@@ -171,8 +171,16 @@ describe("M9.4 — Feed comments are saved and displayed", () => {
     const seed: Comment[] = [
       { id: "seed_1", author: "Nora", avatar: "", text: "Seed", time: "1h" },
     ];
-    const a = comment("cmt_a", OWNER, "p1", "First");
-    const b = { ...comment("cmt_b", OWNER, "p1", "Second"), createdAt: LATER };
+    /* The label is derived from the clock at read time, so these two fixtures are anchored
+       to now: a frozen calendar date drifts past formatRelative's seven-day window. */
+    const a = {
+      ...comment("cmt_a", OWNER, "p1", "First"),
+      createdAt: new Date(Date.now() - 20 * 60_000).toISOString(),
+    };
+    const b = {
+      ...comment("cmt_b", OWNER, "p1", "Second"),
+      createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    };
 
     const merged = commentsForPost("p1", seed, [b, a], OWNER);
     assert.deepEqual(
