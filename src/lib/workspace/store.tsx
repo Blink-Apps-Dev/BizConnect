@@ -70,6 +70,7 @@ export interface ActionResult {
 
 interface WorkspaceApi {
   state: WorkspaceState;
+  hydrated: boolean;
   plan: Plan;
   tier: Tier;
   aiDraftsUsedToday: number;
@@ -683,6 +684,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<WorkspaceApi>(
     () => ({
       state,
+      hydrated,
       plan,
       tier,
       aiDraftsUsedToday: usedToday,

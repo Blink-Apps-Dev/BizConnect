@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Users,
   Plus,
@@ -63,7 +63,7 @@ const INITIAL_TEAMS: Team[] = [
     name: "Bloom Boutique Ops",
     description: "Store operations, inventory, and customer support",
     memberCount: 5,
-    color: "from-[#FEE2E2] to-[#FFF1F2]",
+    color: "from-danger-soft to-danger-soft",
     icon: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=96&h=96&fit=crop&crop=face&q=80",
     members: [
       { id: "m1", name: "Alex Retail", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=96&h=96&fit=crop&crop=face&q=80", role: "owner", online: true },
@@ -87,7 +87,7 @@ const INITIAL_TEAMS: Team[] = [
     name: "Dev Squad",
     description: "App development, code reviews, and sprint planning",
     memberCount: 3,
-    color: "from-[#E0E7FF] to-[#EEF2FF]",
+    color: "from-surface-raised to-surface-raised",
     icon: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=96&h=96&fit=crop&crop=face&q=80",
     members: [
       { id: "m6", name: "Maya Codes", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=96&h=96&fit=crop&crop=face&q=80", role: "owner", online: true },
@@ -118,8 +118,18 @@ export function OrgsView() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [draft, setDraft] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const selected = teams.find((t) => t.id === selectedId);
+  const messageCount = selected?.messages.length ?? 0;
+
+  useEffect(() => {
+    setDraft("");
+  }, [selectedId]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [selectedId, messageCount, tab]);
 
   function createTeam() {
     if (!newName.trim()) return;
@@ -130,7 +140,7 @@ export function OrgsView() {
         name: newName.trim(),
         description: newDesc.trim() || "New team workspace",
         memberCount: 1,
-        color: "from-[#EEF2FF] to-[#F0FDF4]",
+        color: "from-surface-raised to-surface-raised",
         icon: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=96&h=96&fit=crop&crop=face&q=80",
         members: [
           { id: "me", name: "You", avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=96&h=96&fit=crop&crop=face&q=80", role: "owner", online: true },
@@ -164,42 +174,43 @@ export function OrgsView() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden min-w-0">
+    <div className="flex h-[calc(100dvh-3.5rem-4rem-env(safe-area-inset-bottom))] lg:h-screen overflow-hidden min-w-0">
       {/* Team list. On phones it is the whole screen until a team opens. */}
       <div
         className={cn(
-          "w-full lg:w-72 xl:w-80 border-r border-slate-200 bg-white flex-col shrink-0 min-w-0",
+          "w-full lg:w-72 xl:w-80 border-r border-border bg-surface flex-col shrink-0 min-w-0",
           selectedId ? "hidden lg:flex" : "flex"
         )}
       >
-        <div className="p-3 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-[#0F172A]">Teams</h3>
+        <div className="p-3 border-b border-border-subtle flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-foreground-primary">Teams</h3>
+            <p className="text-[10px] text-foreground-muted mt-0.5">Sample demo · session only</p>
+          </div>
           <button
+            type="button"
             onClick={() => setCreateOpen(true)}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"
+            aria-label="Create demo team"
+            className="p-1.5 rounded-lg hover:bg-surface-raised text-foreground-muted"
           >
             <Plus size={16} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-50">
+        <div className="flex-1 overflow-y-auto divide-y divide-border-subtle">
           {teams.map((t) => (
             <button
               key={t.id}
               onClick={() => {
+                setDraft("");
                 setSelectedId(t.id);
                 setTab("chat");
               }}
               className={cn(
-                "w-full flex items-center gap-3 px-3.5 py-3 hover:bg-slate-50 transition-colors text-left",
-                selectedId === t.id && "bg-[#EEF2FF]/60"
+                "w-full flex items-center gap-3 px-3.5 py-3 hover:bg-surface-raised transition-colors text-left",
+                selectedId === t.id && "bg-accent-soft/60"
               )}
             >
-              <div
-                className={cn(
-                  "w-10 h-10 rounded-xl bg-gradient-to-br flex items-center justify-center overflow-hidden shrink-0",
-                  t.color
-                )}
-              >
+              <div className="w-10 h-10 rounded-xl border border-border bg-surface-raised overflow-hidden shrink-0">
                 <img
                   src={t.icon}
                   alt={t.name}
@@ -207,10 +218,10 @@ export function OrgsView() {
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-[#0F172A] truncate">
+                <p className="text-sm font-medium text-foreground-primary truncate">
                   {t.name}
                 </p>
-                <p className="text-xs text-slate-500 truncate">
+                <p className="text-xs text-foreground-muted truncate">
                   {t.memberCount} members · {t.description}
                 </p>
               </div>
@@ -222,28 +233,27 @@ export function OrgsView() {
       {/* Team detail */}
       <div
         className={cn(
-          "flex-1 flex-col bg-white min-w-0",
+          "flex-1 flex-col bg-surface min-w-0",
           selected ? "flex" : "hidden lg:flex"
         )}
       >
         {selected ? (
           <>
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-200 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-border bg-surface">
               <div className="flex items-center gap-2 min-w-0">
                 <button
-                  onClick={() => setSelectedId(null)}
+                  type="button"
+                  onClick={() => {
+                    setDraft("");
+                    setSelectedId(null);
+                  }}
                   aria-label="Back to teams"
-                  className="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0"
+                  className="lg:hidden p-1.5 rounded-lg hover:bg-surface-raised text-foreground-muted shrink-0"
                 >
                   <ArrowLeft size={18} />
                 </button>
-                <div
-                  className={cn(
-                    "w-9 h-9 rounded-xl bg-gradient-to-br flex items-center justify-center overflow-hidden shrink-0",
-                    selected.color
-                  )}
-                >
+                <div className="w-9 h-9 rounded-xl border border-border bg-surface-raised overflow-hidden shrink-0">
                   <img
                     src={selected.icon}
                     alt={selected.name}
@@ -251,10 +261,10 @@ export function OrgsView() {
                   />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#0F172A] truncate">
+                  <p className="text-sm font-semibold text-foreground-primary truncate">
                     {selected.name}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-foreground-muted">
                     {selected.memberCount} members
                   </p>
                 </div>
@@ -262,12 +272,13 @@ export function OrgsView() {
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 <button
                   onClick={() => setInviteOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EEF2FF] text-[#4F46E5] text-xs font-medium hover:bg-[#E0E7FF] transition-colors"
+                  aria-haspopup="dialog"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-raised text-foreground-secondary text-xs font-medium border border-border hover:bg-surface transition-colors"
                 >
                   <UserPlus size={13} />
-                  Invite
+                  Invite preview
                 </button>
-                <div className="flex bg-slate-100 rounded-xl p-0.5 ml-1">
+                <div className="flex bg-surface-raised rounded-xl p-0.5 ml-1">
                   {(["chat", "members", "updates"] as const).map((t) => (
                     <button
                       key={t}
@@ -275,8 +286,8 @@ export function OrgsView() {
                       className={cn(
                         "px-3 py-1.5 rounded-lg text-xs font-medium transition-all capitalize",
                         tab === t
-                          ? "bg-white text-[#4F46E5] shadow-sm"
-                          : "text-slate-500 hover:text-slate-700"
+                          ? "bg-surface text-accent-text shadow-sm"
+                          : "text-foreground-muted hover:text-foreground-secondary"
                       )}
                     >
                       {t}
@@ -296,9 +307,9 @@ export function OrgsView() {
                       <div className="flex flex-col items-center justify-center h-full text-center py-12">
                         <MessageCircle
                           size={24}
-                          className="text-slate-300 mb-2"
+                          className="text-border-strong mb-2"
                         />
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-foreground-muted">
                           No messages yet. Start the conversation!
                         </p>
                       </div>
@@ -312,37 +323,43 @@ export function OrgsView() {
                         />
                         <div className="min-w-0">
                           <div className="flex items-baseline gap-2">
-                            <p className="text-xs font-semibold text-[#0F172A]">
+                            <p className="text-xs font-semibold text-foreground-primary">
                               {m.author}
                             </p>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-[10px] text-foreground-muted">
                               {m.time}
                             </span>
                           </div>
-                          <p className="text-sm text-slate-700 leading-relaxed">
+                          <p className="text-sm text-foreground-secondary leading-relaxed">
                             {m.text}
                           </p>
                         </div>
                       </div>
                     ))}
+                    <div ref={messagesEndRef} />
                   </div>
-                  <div className="px-4 py-3 border-t border-slate-200 bg-white">
+                  <div className="px-4 py-3 border-t border-border bg-surface">
                     <div className="flex items-center gap-2">
                       <input
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && sendMessage()}
                         placeholder="Message your team…"
-                        className="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+                        className="flex-1 px-4 py-2.5 text-sm bg-surface-raised border border-border rounded-xl text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/20"
                       />
                       <button
+                        type="button"
                         onClick={sendMessage}
                         disabled={!draft.trim()}
-                        className="p-2.5 rounded-xl bg-[#4F46E5] text-white hover:bg-[#4338CA] transition-colors disabled:opacity-40"
+                        aria-label="Send team message"
+                        className="p-2.5 rounded-xl bg-accent text-white hover:bg-accent-hover transition-colors disabled:opacity-40"
                       >
                         <Send size={16} />
                       </button>
                     </div>
+                    <p className="text-[10px] text-foreground-muted mt-1.5 text-center">
+                      Demo team chat — component-local messages are lost when you leave this screen; no notification or external message is sent.
+                    </p>
                   </div>
                 </div>
               )}
@@ -354,7 +371,7 @@ export function OrgsView() {
                     {selected.members.map((m) => (
                       <div
                         key={m.id}
-                        className="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors"
+                        className="flex items-center gap-3 p-3 rounded-xl hover:bg-surface-raised transition-colors"
                       >
                         <Avatar
                           name={m.name}
@@ -363,10 +380,10 @@ export function OrgsView() {
                           online={m.online}
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-[#0F172A]">
+                          <p className="text-sm font-medium text-foreground-primary">
                             {m.name}
                           </p>
-                          <p className="text-xs text-slate-500 capitalize">
+                          <p className="text-xs text-foreground-muted capitalize">
                             {m.role}
                           </p>
                         </div>
@@ -383,24 +400,24 @@ export function OrgsView() {
               {tab === "updates" && (
                 <div className="p-4 space-y-3">
                   {selected.updates.length === 0 && (
-                    <p className="text-sm text-slate-500 text-center py-8">
+                    <p className="text-sm text-foreground-muted text-center py-8">
                       No updates yet
                     </p>
                   )}
                   {selected.updates.map((u) => (
                     <Card key={u.id} className="p-4">
                       <div className="flex items-start justify-between mb-1">
-                        <p className="text-sm font-semibold text-[#0F172A]">
+                        <p className="text-sm font-semibold text-foreground-primary">
                           {u.title}
                         </p>
-                        <span className="text-[10px] text-slate-400 shrink-0 ml-2">
+                        <span className="text-[10px] text-foreground-muted shrink-0 ml-2">
                           {u.time}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed mb-1.5">
+                      <p className="text-xs text-foreground-secondary leading-relaxed mb-1.5">
                         {u.body}
                       </p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[10px] text-foreground-muted">
                         Posted by {u.author}
                       </p>
                     </Card>
@@ -411,13 +428,13 @@ export function OrgsView() {
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center py-12">
-            <div className="w-16 h-16 rounded-2xl bg-[#EEF2FF] flex items-center justify-center mb-4">
-              <Users size={28} className="text-[#4F46E5]" />
+            <div className="w-16 h-16 rounded-2xl bg-accent-soft flex items-center justify-center mb-4">
+              <Users size={28} className="text-accent-text" />
             </div>
-            <p className="text-base font-semibold text-[#0F172A]">
+            <p className="text-base font-semibold text-foreground-primary">
               Select a team workspace
             </p>
-            <p className="text-sm text-slate-500 mt-1 max-w-xs">
+            <p className="text-sm text-foreground-muted mt-1 max-w-xs">
               Collaborate with your team through shared chats, updates, and member management
             </p>
           </div>
@@ -431,21 +448,25 @@ export function OrgsView() {
         maxWidth="sm"
       >
         <div className="p-6">
-          <h3 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] mb-4">
-            Create Team
+          <h3 className="text-lg font-bold text-foreground-primary font-display mb-1">
+            Create demo team
           </h3>
+          <p className="text-[11px] text-foreground-muted mb-4">
+            The team is added to this screen for the current session. No workspace,
+            account or invitation is created.
+          </p>
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Team name"
-            className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 mb-3"
+            className="w-full px-3 py-2.5 text-sm border border-border rounded-xl text-foreground-primary placeholder:text-foreground-muted mb-3"
           />
           <textarea
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
             placeholder="Description (optional)"
             rows={2}
-            className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl resize-none text-[#0F172A] placeholder:text-slate-400 mb-4"
+            className="w-full px-3 py-2.5 text-sm border border-border rounded-xl resize-none text-foreground-primary placeholder:text-foreground-muted mb-4"
           />
           <div className="flex gap-2">
             <Button
@@ -470,18 +491,17 @@ export function OrgsView() {
         maxWidth="sm"
       >
         <div className="p-6">
-          <h3 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] mb-4">
-            Invite to {selected?.name}
+          <h3 className="text-lg font-bold text-foreground-primary font-display mb-1">
+            Invite preview
           </h3>
           <input
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
             placeholder="Email address or handle"
-            className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 mb-2"
+            className="w-full px-3 py-2.5 text-sm border border-border rounded-xl text-foreground-primary placeholder:text-foreground-muted mb-2"
           />
-          <p className="text-[10px] text-slate-400 mb-4">
-            Invites are a preview. No email is sent and no member is added in this
-            local demo.
+          <p className="text-[10px] text-foreground-muted mb-4">
+            {selected?.name ?? "This team"} · Invites are a preview. No email is sent and no member is added.
           </p>
           <Button
             variant="primary"

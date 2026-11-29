@@ -13,6 +13,7 @@ import {
   Sparkles,
   Trash2,
   AlertTriangle,
+  X,
 } from "lucide-react";
 import { useApp } from "@/app/context/AppContext";
 import { useWorkspace } from "@/lib/workspace/store";
@@ -47,7 +48,7 @@ import {
 import { WorkspaceTabs } from "./WorkspaceTabs";
 
 const INPUT =
-  "w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20";
+  "w-full px-3 py-2.5 text-sm border border-border rounded-xl bg-surface-sunken text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent";
 
 const DRAFT_ENGINE_NOTE =
   "The draft engine quotes only these records. If an answer is missing, the draft escalates to the owner instead of inventing one.";
@@ -112,9 +113,9 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-xs font-semibold text-slate-600">{label}</span>
+      <span className="text-xs font-semibold text-foreground-secondary">{label}</span>
       {children}
-      {hint && <span className="block text-[10px] text-slate-400 mt-1">{hint}</span>}
+      {hint && <span className="block text-[10px] text-foreground-muted mt-1">{hint}</span>}
     </label>
   );
 }
@@ -311,85 +312,102 @@ export function KnowledgeCentreView() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-5">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#10B981] to-[#4F46E5] flex items-center justify-center shrink-0">
-              <BookOpen size={18} className="text-white" />
-            </div>
-            <h1 className="font-['Plus_Jakarta_Sans',sans-serif] text-2xl font-bold text-[#0F172A]">
+    <div className="mx-auto w-full max-w-6xl space-y-4 p-3 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/40 bg-accent-soft">
+            <BookOpen size={17} className="text-accent-text" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-base font-bold tracking-tight text-foreground-primary">
               Knowledge Centre
             </h1>
+            <p className="mt-0.5 text-xs text-foreground-muted">
+              The only records the draft engine is allowed to quote.
+            </p>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            The single source of truth for every AI reply draft.
-          </p>
         </div>
         <WorkspaceTabs />
       </div>
 
-      <div className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2.5">
-        <Sparkles size={14} className="mt-0.5 text-[#047857] shrink-0" />
-        <p className="text-xs text-[#065F46]">{DRAFT_ENGINE_NOTE}</p>
+      <div className="flex items-start gap-2 rounded-xl border border-success-border bg-success-soft px-3 py-2.5">
+        <Sparkles size={14} className="mt-0.5 text-success-text shrink-0" />
+        <p className="min-w-0 text-xs leading-relaxed text-success-text">{DRAFT_ENGINE_NOTE}</p>
       </div>
 
       {notice && (
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
-          <p className="text-xs text-amber-800">{notice}</p>
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-xl border border-warning-border bg-warning-soft px-3 py-2.5"
+        >
+          <p className="min-w-0 text-xs text-warning-text">{notice}</p>
           <button
+            type="button"
             onClick={dismissNotice}
-            className="text-[11px] font-semibold text-amber-700 hover:underline shrink-0"
+            className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-warning-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
-          { label: "Products", value: counts.products, icon: Package, tone: "bg-[#EEF2FF] text-[#4F46E5]" },
-          { label: "Services", value: counts.services, icon: Layers, tone: "bg-[#ECFDF5] text-[#047857]" },
-          { label: "Policies", value: counts.policies, icon: BookOpen, tone: "bg-[#FEF3C7] text-[#B45309]" },
-          { label: "FAQs", value: counts.faqs, icon: HelpCircle, tone: "bg-[#F5F3FF] text-[#6D28D9]" },
+          { label: "Products", value: counts.products, icon: Package, tone: "bg-accent-soft text-accent-text" },
+          { label: "Services", value: counts.services, icon: Layers, tone: "bg-success-soft text-success-text" },
+          { label: "Policies", value: counts.policies, icon: BookOpen, tone: "bg-warning-soft text-warning-text" },
+          { label: "FAQs", value: counts.faqs, icon: HelpCircle, tone: "bg-accent-soft text-accent-text" },
         ].map((stat) => {
           const Icon = stat.icon;
           return (
-            <Card key={stat.label} className="p-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center shrink-0", stat.tone)}>
-                  <Icon size={16} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-lg font-bold text-[#0F172A] leading-tight">{stat.value}</p>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                    {stat.label}
-                  </p>
-                </div>
+            <div
+              key={stat.label}
+              className="flex min-w-0 items-center gap-2 rounded-xl border border-border-subtle bg-surface-sunken px-2.5 py-2"
+            >
+              <div className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", stat.tone)}>
+                <Icon size={14} />
               </div>
-            </Card>
+              <div className="min-w-0">
+                <p className="text-sm font-bold leading-tight tabular-nums text-foreground-primary">{stat.value}</p>
+                <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
+                  {stat.label}
+                </p>
+              </div>
+            </div>
           );
         })}
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-        <div className="flex gap-1 overflow-x-auto pb-1 flex-1 min-w-0">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div
+          role="tablist"
+          aria-label="Knowledge sections"
+          className="flex min-w-0 flex-1 gap-1 overflow-x-auto pb-1"
+        >
           {KNOWLEDGE_TABS.map((item) => {
             const active = tab === item.id;
             return (
               <button
                 key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors",
+                  "shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                   active
-                    ? "bg-[#4F46E5] text-white"
-                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    ? "border-accent bg-accent text-white"
+                    : "border-border bg-surface-sunken text-foreground-secondary hover:border-border-strong hover:text-foreground-primary"
                 )}
               >
                 {item.label}
                 {countsForTab[item.id] > 0 && (
-                  <span className={cn("ml-1.5", active ? "text-white/75" : "text-slate-400")}>
+                  <span
+                    className={cn(
+                      "ml-1.5 tabular-nums",
+                      active ? "text-white/75" : "text-foreground-muted"
+                    )}
+                  >
                     {countsForTab[item.id]}
                   </span>
                 )}
@@ -397,32 +415,45 @@ export function KnowledgeCentreView() {
             );
           })}
         </div>
-        <div className="relative sm:w-64 shrink-0">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="relative shrink-0 sm:w-64">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted"
+          />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search this knowledge…"
             aria-label="Search knowledge"
-            className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+            className="w-full rounded-xl border border-border bg-surface-sunken py-2 pl-8 pr-9 text-xs text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/30"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear knowledge search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-foreground-muted hover:bg-surface-raised hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
       </div>
 
       {tab === "business" && (
-        <Card className="p-5">
-          <div className="flex items-start justify-between gap-3 mb-4">
+        <Card className="p-4">
+          <div className="mb-3 flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <Avatar
                 name={state.business.name}
                 src={null}
-                size="md"
+                size="sm"
               />
               <div className="min-w-0">
-                <h2 className="text-lg font-bold text-[#0F172A] truncate">
+                <h2 className="truncate text-sm font-bold text-foreground-primary">
                   {state.business.name}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="truncate text-xs text-foreground-muted">
                   {state.business.handle} · {state.business.category} · {state.business.city}
                 </p>
               </div>
@@ -432,7 +463,7 @@ export function KnowledgeCentreView() {
             </Button>
           </div>
 
-          <p className="text-sm text-slate-600 mb-4">{state.profile.tagline}</p>
+          <p className="mb-3 text-xs leading-relaxed text-foreground-secondary">{state.profile.tagline}</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {[
@@ -443,18 +474,18 @@ export function KnowledgeCentreView() {
               { label: "Open days", value: state.profile.days },
               { label: "Store hours", value: formatTimeRange(state.profile.hours.open, state.profile.hours.close) },
             ].map((row) => (
-              <div key={row.label} className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-100 min-w-0">
-                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+              <div key={row.label} className="p-3 rounded-xl bg-surface-raised border border-border-subtle min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-foreground-muted font-semibold">
                   {row.label}
                 </p>
-                <p className="text-sm text-[#0F172A] mt-0.5 break-words">{row.value || "Not set"}</p>
+                <p className="text-sm text-foreground-primary mt-0.5 break-words">{row.value || "Not set"}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-3 flex items-start gap-2 p-3 rounded-xl bg-[#FFFBEB] border border-amber-100">
-            <Building2 size={14} className="mt-0.5 text-amber-600 shrink-0" />
-            <p className="text-[11px] text-amber-800">
+          <div className="mt-3 flex items-start gap-2 p-3 rounded-xl bg-warning-soft border border-warning-border">
+            <Building2 size={14} className="mt-0.5 text-warning-text shrink-0" />
+            <p className="text-[11px] text-warning-text">
               Owner name, role and store hours are managed from Profile so the
               Community shell and workspace stay in sync. Everything else here is
               knowledge the draft engine can use.
@@ -466,9 +497,9 @@ export function KnowledgeCentreView() {
       {tab === "products" && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-[#0F172A]">
+            <p className="text-sm font-semibold text-foreground-primary">
               Product catalogue
-              <span className="ml-2 text-xs font-normal text-slate-500">
+              <span className="ml-2 text-xs font-normal text-foreground-muted">
                 Prices, sizes and stock come from here.
               </span>
             </p>
@@ -478,16 +509,21 @@ export function KnowledgeCentreView() {
           </div>
 
           {visibleProducts.length === 0 ? (
-            <Card className="p-8 text-center">
-              <Package size={24} className="mx-auto text-slate-300 mb-2" />
-              <p className="text-sm font-medium text-[#0F172A]">
+            <Card className="p-6 text-center">
+              <Package size={24} className="mx-auto text-border-strong mb-2" />
+              <p className="text-sm font-medium text-foreground-primary">
                 {products.length === 0 ? "No products yet" : "No products match your search"}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="mx-auto mt-1 max-w-sm text-xs text-foreground-muted">
                 {products.length === 0
                   ? "Add a product so price, size and stock questions can be answered."
                   : "Try a different name, category or SKU."}
               </p>
+              {products.length > 0 && query && (
+                <Button size="sm" variant="secondary" className="mt-3" onClick={() => setQuery("")}>
+                  Clear search
+                </Button>
+              )}
             </Card>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -495,10 +531,10 @@ export function KnowledgeCentreView() {
                 <Card key={product.id} className="p-4 flex flex-col">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#0F172A] truncate">
+                      <p className="text-sm font-semibold text-foreground-primary truncate">
                         {product.name}
                       </p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[10px] text-foreground-muted">
                         {product.sku} · {product.category}
                       </p>
                     </div>
@@ -506,27 +542,28 @@ export function KnowledgeCentreView() {
                       {PRODUCT_STOCK_OPTIONS.find((s) => s.value === product.stock)?.label}
                     </Badge>
                   </div>
-                  <p className="text-lg font-bold text-[#0F172A] mt-2">
+                  <p className="text-lg font-bold text-foreground-primary mt-2">
                     {formatInr(product.priceInr)}
                   </p>
-                  <p className="text-xs text-slate-500 line-clamp-2 mt-1 flex-1">
+                  <p className="text-xs text-foreground-muted line-clamp-2 mt-1 flex-1">
                     {product.description}
                   </p>
                   <div className="flex flex-wrap gap-1 mt-2">
                     {product.sizes.map((size) => (
-                      <span key={size} className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-medium text-slate-600">
+                      <span key={size} className="px-1.5 py-0.5 rounded bg-surface-raised text-[10px] font-medium text-foreground-secondary">
                         {size}
                       </span>
                     ))}
                   </div>
-                  <p className="text-[10px] text-slate-400 mt-2 line-clamp-1">
+                  <p className="text-[10px] text-foreground-muted mt-2 line-clamp-1">
                     Fit: {product.fitNote}
                   </p>
-                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border-subtle">
                     <button
+                      type="button"
                       onClick={() => openProduct(product)}
                       aria-label={`Edit ${product.name}`}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-[#4F46E5] hover:underline"
+                      className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       <Pencil size={11} /> Edit
                     </button>
@@ -535,7 +572,7 @@ export function KnowledgeCentreView() {
                         setDeleteTarget({ kind: "product", id: product.id, label: product.name })
                       }
                       aria-label={`Delete ${product.name}`}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline ml-auto"
+                      className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-danger-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       <Trash2 size={11} /> Delete
                     </button>
@@ -550,9 +587,9 @@ export function KnowledgeCentreView() {
       {tab === "services" && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-[#0F172A]">
+            <p className="text-sm font-semibold text-foreground-primary">
               Services
-              <span className="ml-2 text-xs font-normal text-slate-500">
+              <span className="ml-2 text-xs font-normal text-foreground-muted">
                 Bulk, custom, styling and other offers.
               </span>
             </p>
@@ -562,46 +599,52 @@ export function KnowledgeCentreView() {
           </div>
 
           {visibleServices.length === 0 ? (
-            <Card className="p-8 text-center">
-              <Layers size={24} className="mx-auto text-slate-300 mb-2" />
-              <p className="text-sm font-medium text-[#0F172A]">
+            <Card className="p-6 text-center">
+              <Layers size={24} className="mx-auto text-border-strong mb-2" />
+              <p className="text-sm font-medium text-foreground-primary">
                 {services.length === 0 ? "No services yet" : "No services match your search"}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="mx-auto mt-1 max-w-sm text-xs text-foreground-muted">
                 Add a service to answer questions about it and to ask for the right
                 details.
               </p>
+              {services.length > 0 && query && (
+                <Button size="sm" variant="secondary" className="mt-3" onClick={() => setQuery("")}>
+                  Clear search
+                </Button>
+              )}
             </Card>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {visibleServices.map((service) => (
                 <Card key={service.id} className="p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold text-[#0F172A]">{service.name}</p>
+                    <p className="text-sm font-semibold text-foreground-primary">{service.name}</p>
                     <Badge variant="success" className="text-[10px] shrink-0">
                       Service
                     </Badge>
                   </div>
-                  <p className="text-xs text-slate-600 mt-1.5">{service.description}</p>
+                  <p className="text-xs text-foreground-secondary mt-1.5">{service.description}</p>
                   {service.requires.length > 0 && (
                     <div className="mt-2">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                      <p className="text-[10px] uppercase tracking-wider text-foreground-muted font-semibold">
                         Needed to proceed
                       </p>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {service.requires.map((item) => (
-                          <span key={item} className="px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[10px] text-[#047857]">
+                          <span key={item} className="px-1.5 py-0.5 rounded bg-success-soft text-[10px] text-success-text">
                             {item}
                           </span>
                         ))}
                       </div>
                     </div>
                   )}
-                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border-subtle">
                     <button
+                      type="button"
                       onClick={() => openService(service)}
                       aria-label={`Edit ${service.name}`}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-[#4F46E5] hover:underline"
+                      className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       <Pencil size={11} /> Edit
                     </button>
@@ -610,7 +653,7 @@ export function KnowledgeCentreView() {
                         setDeleteTarget({ kind: "service", id: service.id, label: service.name })
                       }
                       aria-label={`Delete ${service.name}`}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline ml-auto"
+                      className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-danger-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       <Trash2 size={11} /> Delete
                     </button>
@@ -625,9 +668,9 @@ export function KnowledgeCentreView() {
       {tab === "policies" && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-[#0F172A]">
+            <p className="text-sm font-semibold text-foreground-primary">
               FAQs & policies
-              <span className="ml-2 text-xs font-normal text-slate-500">
+              <span className="ml-2 text-xs font-normal text-foreground-muted">
                 Approved wording the draft engine may quote.
               </span>
             </p>
@@ -637,14 +680,19 @@ export function KnowledgeCentreView() {
           </div>
 
           {visiblePolicies.length === 0 ? (
-            <Card className="p-8 text-center">
-              <HelpCircle size={24} className="mx-auto text-slate-300 mb-2" />
-              <p className="text-sm font-medium text-[#0F172A]">
+            <Card className="p-6 text-center">
+              <HelpCircle size={24} className="mx-auto text-border-strong mb-2" />
+              <p className="text-sm font-medium text-foreground-primary">
                 {policies.length === 0 ? "No policies yet" : "No policies match your search"}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="mx-auto mt-1 max-w-sm text-xs text-foreground-muted">
                 Delivery, returns, payment, offers and approved FAQs all live here.
               </p>
+              {policies.length > 0 && query && (
+                <Button size="sm" variant="secondary" className="mt-3" onClick={() => setQuery("")}>
+                  Clear search
+                </Button>
+              )}
             </Card>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -652,8 +700,8 @@ export function KnowledgeCentreView() {
                 <Card key={policy.id} className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#0F172A]">{policy.title}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{policy.summary}</p>
+                      <p className="text-sm font-semibold text-foreground-primary">{policy.title}</p>
+                      <p className="text-[11px] text-foreground-muted mt-0.5">{policy.summary}</p>
                     </div>
                     <Badge variant={policy.kind === "faq" ? "outline" : "default"} className="text-[10px] shrink-0">
                       {POLICY_KIND_LABELS[policy.kind]}
@@ -663,17 +711,18 @@ export function KnowledgeCentreView() {
                     {(policy.kind === "faq" ? policy.details.slice(1) : policy.details)
                       .slice(0, 3)
                       .map((line, index) => (
-                        <p key={`${policy.id}-${index}`} className="text-[11px] text-slate-600 flex gap-1.5">
-                          <span className="text-slate-300">•</span>
+                        <p key={`${policy.id}-${index}`} className="text-[11px] text-foreground-secondary flex gap-1.5">
+                          <span className="text-border-strong">•</span>
                           {line}
                         </p>
                       ))}
                   </div>
-                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border-subtle">
                     <button
+                      type="button"
                       onClick={() => openPolicy(policy)}
                       aria-label={`Edit ${policy.title}`}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-[#4F46E5] hover:underline"
+                      className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       <Pencil size={11} /> Edit
                     </button>
@@ -682,7 +731,7 @@ export function KnowledgeCentreView() {
                         setDeleteTarget({ kind: "policy", id: policy.id, label: policy.title })
                       }
                       aria-label={`Delete ${policy.title}`}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline ml-auto"
+                      className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-danger-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       <Trash2 size={11} /> Delete
                     </button>
@@ -697,10 +746,10 @@ export function KnowledgeCentreView() {
       {/* Business profile editor */}
       <Modal isOpen={editor === "business"} onClose={closeEditor} className="max-w-lg">
         <div className="p-6 max-h-[85vh] overflow-y-auto">
-          <h3 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] mb-1">
+          <h3 className="text-lg font-bold text-foreground-primary font-display mb-1">
             Business profile
           </h3>
-          <p className="text-[11px] text-slate-500 mb-4">
+          <p className="text-[11px] text-foreground-muted mb-4">
             Owner, role and store hours stay managed from Profile.
           </p>
           <div className="space-y-3">
@@ -738,7 +787,7 @@ export function KnowledgeCentreView() {
                 <input className={INPUT} value={businessForm.email} onChange={(e) => setBusinessForm({ ...businessForm, email: e.target.value })} />
               </Field>
             </div>
-            {formError && <p className="text-xs text-rose-600">{formError}</p>}
+            {formError && <p className="text-xs text-danger-text">{formError}</p>}
             <Button className="w-full" onClick={saveBusinessForm}>
               Save business profile
             </Button>
@@ -749,7 +798,7 @@ export function KnowledgeCentreView() {
       {/* Product editor */}
       <Modal isOpen={editor === "product"} onClose={closeEditor} className="max-w-lg">
         <div className="p-6 max-h-[85vh] overflow-y-auto">
-          <h3 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] mb-4">
+          <h3 className="text-lg font-bold text-foreground-primary font-display mb-4">
             {editingId ? "Edit product" : "Add product"}
           </h3>
           <div className="space-y-3">
@@ -796,7 +845,7 @@ export function KnowledgeCentreView() {
             <Field label="Fit note">
               <input className={INPUT} value={productForm.fitNote} onChange={(e) => setProductForm({ ...productForm, fitNote: e.target.value })} placeholder="Runs true to size…" />
             </Field>
-            {formError && <p className="text-xs text-rose-600">{formError}</p>}
+            {formError && <p className="text-xs text-danger-text">{formError}</p>}
             <Button className="w-full" onClick={saveProductForm}>
               {editingId ? "Save product" : "Add product"}
             </Button>
@@ -807,7 +856,7 @@ export function KnowledgeCentreView() {
       {/* Service editor */}
       <Modal isOpen={editor === "service"} onClose={closeEditor} className="max-w-lg">
         <div className="p-6 max-h-[85vh] overflow-y-auto">
-          <h3 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] mb-4">
+          <h3 className="text-lg font-bold text-foreground-primary font-display mb-4">
             {editingId ? "Edit service" : "Add service"}
           </h3>
           <div className="space-y-3">
@@ -824,7 +873,7 @@ export function KnowledgeCentreView() {
                 onChange={(e) => setServiceForm({ ...serviceForm, requires: e.target.value.split(",") })}
               />
             </Field>
-            {formError && <p className="text-xs text-rose-600">{formError}</p>}
+            {formError && <p className="text-xs text-danger-text">{formError}</p>}
             <Button className="w-full" onClick={saveServiceForm}>
               {editingId ? "Save service" : "Add service"}
             </Button>
@@ -835,7 +884,7 @@ export function KnowledgeCentreView() {
       {/* Policy / FAQ editor */}
       <Modal isOpen={editor === "policy"} onClose={closeEditor} className="max-w-lg">
         <div className="p-6 max-h-[85vh] overflow-y-auto">
-          <h3 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] mb-4">
+          <h3 className="text-lg font-bold text-foreground-primary font-display mb-4">
             {editingId ? "Edit FAQ / policy" : "Add FAQ / policy"}
           </h3>
           <div className="space-y-3">
@@ -865,7 +914,7 @@ export function KnowledgeCentreView() {
                 <textarea className={cn(INPUT, "resize-none")} rows={5} value={policyDetails} onChange={(e) => setPolicyDetails(e.target.value)} />
               </Field>
             )}
-            {formError && <p className="text-xs text-rose-600">{formError}</p>}
+            {formError && <p className="text-xs text-danger-text">{formError}</p>}
             <Button className="w-full" onClick={savePolicyForm}>
               {editingId ? "Save record" : "Add record"}
             </Button>
@@ -876,13 +925,13 @@ export function KnowledgeCentreView() {
       {/* Delete confirmation */}
       <Modal isOpen={!!deleteTarget} onClose={() => setDeleteTarget(null)} className="max-w-sm">
         <div className="p-6">
-          <div className="w-11 h-11 rounded-xl bg-[#FEF2F2] flex items-center justify-center mb-3">
-            <AlertTriangle size={20} className="text-[#DC2626]" />
+          <div className="w-11 h-11 rounded-xl bg-danger-soft flex items-center justify-center mb-3">
+            <AlertTriangle size={20} className="text-danger-text" />
           </div>
-          <h3 className="text-base font-bold text-[#0F172A] mb-1">
+          <h3 className="text-base font-bold text-foreground-primary mb-1">
             Remove this knowledge?
           </h3>
-          <p className="text-xs text-slate-500 mb-4">
+          <p className="text-xs text-foreground-muted mb-4">
             “{deleteTarget?.label}” will be removed for this business. Future drafts
             that needed it will escalate instead of inventing an answer.
           </p>

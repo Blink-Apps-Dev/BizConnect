@@ -11,8 +11,9 @@
  *
  * Rules:
  *   - `AUTH_MODE=local` is never gated; the shipped demo is unchanged.
- *   - Public: the sign-in page, the auth endpoints (signup/login/logout) and
- *     the session probe `/api/me` (which itself answers 401/503).
+ *   - Public: the sign-in page, the auth endpoints (signup/login/logout), the
+ *     session probe `/api/me` (which itself answers 401/503), and anonymous
+ *     `POST /api/enquiries` submissions.
  *   - Everything else is private. Page GET/HEAD requests redirect to the
  *     sign-in page; any other request is denied with a non-sensitive 401.
  *   - An unavailable auth provider is a 503, never a sign-out.
@@ -28,6 +29,7 @@ export const NEXT_PARAM = "next";
 export const MAX_NEXT_LENGTH = 512;
 const AUTH_API_PREFIX = "/api/auth";
 const SESSION_PROBE_PATH = "/api/me";
+const PUBLIC_ENQUIRY_PATH = "/api/enquiries";
 const SAFE_BASE_ORIGIN = "https://bizconnect.invalid";
 const REDIRECT_METHODS = new Set(["GET", "HEAD"]);
 
@@ -78,6 +80,12 @@ export function isPublicPath(pathname: string): boolean {
   if (path === AUTH_API_PREFIX || path.startsWith(`${AUTH_API_PREFIX}/`)) return true;
   if (path === SESSION_PROBE_PATH) return true;
   return false;
+}
+
+/** Only the exact anonymous submission verb bypasses the session gate. */
+export function isPublicEnquiryPost(pathname: string, method: string): boolean {
+  return normalisePathname(pathname) === PUBLIC_ENQUIRY_PATH &&
+    (method || "").toUpperCase() === "POST";
 }
 
 export function isProtectedPath(pathname: string): boolean {
@@ -152,7 +160,7 @@ export function decideRouteAccess(input: RouteAccessInput): RouteAccessDecision 
   const search = readSearch(input.search);
   const api = isApiPath(path);
 
-  if (isPublicPath(path)) {
+  if (isPublicPath(path) || isPublicEnquiryPost(path, method)) {
     // An authenticated visitor has no business on the sign-in page; send them
     // to a validated destination instead. `safeNextPath` never returns
     // `/login`, so this cannot create a redirect loop.

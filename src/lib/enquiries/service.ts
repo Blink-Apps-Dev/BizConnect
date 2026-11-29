@@ -30,6 +30,7 @@ import {
   validateReplyInput,
   validateStatusInput,
   type EnquiryFieldError,
+  type EnquiryListOptions,
   type EnquirySubmission,
   type PipelineStatus,
 } from "./validation";
@@ -111,11 +112,21 @@ export interface EnquiryThread {
 /* Store                                                              */
 /* ------------------------------------------------------------------ */
 
+export interface EnquiryReadResult {
+  data: unknown;
+  error: unknown;
+  count?: number | null;
+}
+
 export interface EnquiryStore {
-  listEnquiries(businessId: string): Promise<{ data: unknown; error: unknown }>;
-  listMessages(businessId: string): Promise<{ data: unknown; error: unknown }>;
-  listLeads(businessId: string): Promise<{ data: unknown; error: unknown }>;
-  listActivity(businessId: string): Promise<{ data: unknown; error: unknown }>;
+  listEnquiries(
+    businessId: string,
+    options: EnquiryListOptions,
+  ): Promise<EnquiryReadResult>;
+  listStatusCounts(businessId: string): Promise<EnquiryReadResult>;
+  listMessages(businessId: string, enquiryIds: readonly string[]): Promise<EnquiryReadResult>;
+  listLeads(businessId: string, enquiryIds: readonly string[]): Promise<EnquiryReadResult>;
+  listActivity(businessId: string, enquiryIds: readonly string[]): Promise<EnquiryReadResult>;
   reply(
     enquiryId: string,
     body: string,
@@ -145,6 +156,9 @@ export type PipelineOutcome =
       threads: EnquiryThread[];
       counts: Record<PipelineStatus, number>;
       total: number;
+      page: number;
+      pageSize: number;
+      hasMore: boolean;
     }
   | { kind: ReadFailure };
 
@@ -458,6 +472,18 @@ export function countStatuses(threads: EnquiryThread[]): Record<PipelineStatus, 
   return counts;
 }
 
+export function parseStatusCounts(data: unknown): Record<PipelineStatus, number> | null {
+  const record = asRecord(data);
+  if (!record) return null;
+  const counts = emptyStatusCounts();
+  for (const status of PIPELINE_STATUSES) {
+    const value = record[status];
+    if (!Number.isSafeInteger(value) || (value as number) < 0) return null;
+    counts[status] = value as number;
+  }
+  return counts;
+}
+
 function byCreatedAtDesc(a: { createdAt: string | null }, b: { createdAt: string | null }): number {
   const left = Date.parse(a.createdAt ?? "") || 0;
   const right = Date.parse(b.createdAt ?? "") || 0;
@@ -549,30 +575,68 @@ export function pipelineStatuses(): PipelineStatus[] {
 export async function loadPipeline(
   store: EnquiryStore,
   businessId: string,
+  options: EnquiryListOptions = { page: 1, pageSize: 50, status: null },
 ): Promise<PipelineOutcome> {
   // A malformed id is not a probe: nothing is requested and nothing is leaked.
   if (!isUuid(businessId)) return { kind: "unavailable" };
 
   try {
-    const [enquiries, messages, leads, activity] = await Promise.all([
-      store.listEnquiries(businessId),
-      store.listMessages(businessId),
-      store.listLeads(businessId),
-      store.listActivity(businessId),
+    const [enquiries, statusCounts] = await Promise.all([
+      store.listEnquiries(businessId, options),
+      store.listStatusCounts(businessId),
     ]);
 
-    for (const result of [enquiries, messages, leads, activity]) {
+    for (const result of [enquiries, statusCounts]) {
       if (result.error) return { kind: readFailure(result.error) };
     }
+    if (!Number.isSafeInteger(enquiries.count) || (enquiries.count as number) < 0) {
+      return { kind: "unavailable" };
+    }
+    const counts = parseStatusCounts(statusCounts.data);
+    if (!counts) return { kind: "unavailable" };
 
-    const threads = assembleThreads(
-      parseEnquiries(enquiries.data),
-      parseEnquiryMessages(messages.data),
-      parseEnquiryLeads(leads.data),
-      parseEnquiryActivity(activity.data),
-    );
+    const records = parseEnquiries(enquiries.data);
+    if (!Array.isArray(enquiries.data) || (enquiries.count as number) < enquiries.data.length) {
+      return { kind: "unavailable" };
+    }
+    let messages: EnquiryMessage[] = [];
+    let leads: EnquiryLead[] = [];
+    let activity: EnquiryActivityEntry[] = [];
 
-    return { kind: "ready", threads, counts: countStatuses(threads), total: threads.length };
+    if (records.length > 0) {
+      const enquiryIds = records.map((enquiry) => enquiry.id);
+      const [messageRows, leadRows] = await Promise.all([
+        store.listMessages(businessId, enquiryIds),
+        store.listLeads(businessId, enquiryIds),
+      ]);
+      for (const result of [messageRows, leadRows]) {
+        if (result.error) return { kind: readFailure(result.error) };
+        if (!Array.isArray(result.data)) return { kind: "unavailable" };
+      }
+      messages = parseEnquiryMessages(messageRows.data);
+      leads = parseEnquiryLeads(leadRows.data);
+      const activitySubjectIds = [
+        ...enquiryIds,
+        ...messages.map((message) => message.id),
+        ...leads.map((lead) => lead.id),
+      ];
+      const activityRows = await store.listActivity(businessId, activitySubjectIds);
+      if (activityRows.error) return { kind: readFailure(activityRows.error) };
+      if (!Array.isArray(activityRows.data)) return { kind: "unavailable" };
+      activity = parseEnquiryActivity(activityRows.data);
+    }
+
+    const threads = assembleThreads(records, messages, leads, activity);
+    const total = enquiries.count as number;
+    return {
+      kind: "ready",
+      threads,
+      counts,
+      total,
+      page: options.page,
+      pageSize: options.pageSize,
+      hasMore: options.page * options.pageSize < total,
+    };
   } catch {
     return { kind: "unavailable" };
   }

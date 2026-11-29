@@ -109,45 +109,46 @@ function ConversationRow({
     <button
       type="button"
       onClick={onSelect}
-      className={`w-full text-left px-4 py-3 border-b border-slate-100 transition-colors ${
-        active ? "bg-[#EEF2FF]/60" : "hover:bg-slate-50"
+      aria-current={active ? "true" : undefined}
+      className={`w-full border-b border-border-subtle px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45 ${
+        active ? "bg-accent-soft" : "hover:bg-surface-raised"
       }`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         <Avatar name={conversation.customer.name} src={conversation.customer.avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold text-[#0F172A] truncate">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground-primary">
               {conversation.customer.name}
             </p>
             {conversation.unread > 0 && (
-              <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#4F46E5] text-white text-[10px] font-bold">
+              <span className="shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
                 {conversation.unread}
               </span>
             )}
           </div>
-          <p className="text-[11px] text-slate-500 truncate">{conversation.customer.handle}</p>
-          <p className="text-xs text-slate-600 truncate mt-1">
+          <p className="truncate text-[11px] text-foreground-muted">{conversation.customer.handle}</p>
+          <p className="mt-1 truncate text-xs text-foreground-secondary">
             {lastMessage ? truncate(lastMessage, 70) : "No messages yet"}
           </p>
-          <div className="flex items-center gap-1.5 flex-wrap mt-2">
-            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Pill tone="amber" className="px-2 py-0.5 text-[10px]">
               {channel.label}
-            </span>
-            <Pill tone={REPLY_STATUS_TONES[status]} outline className="text-[10px]">
+            </Pill>
+            <Pill tone={REPLY_STATUS_TONES[status]} outline className="px-2 py-0.5 text-[10px]">
               {REPLY_STATUS_LABELS[status]}
             </Pill>
             {conversation.escalated && (
-              <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+              <Pill tone="rose" className="px-2 py-0.5 text-[10px]">
                 Owner approval
-              </span>
+              </Pill>
             )}
             {conversation.leadId && (
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <Pill tone="emerald" className="px-2 py-0.5 text-[10px]">
                 Lead
-              </span>
+              </Pill>
             )}
-            <span className="ml-auto text-[10px] text-slate-400">
+            <span className="ml-auto shrink-0 text-[10px] text-foreground-faint">
               {formatRelative(conversation.lastMessageAt)}
             </span>
           </div>
@@ -172,7 +173,7 @@ function MessageBubble({
 }) {
   if (direction === "system") {
     return (
-      <div className="text-center text-[11px] text-slate-400 py-1">{body}</div>
+      <p className="py-1 text-center text-[11px] text-foreground-muted">{body}</p>
     );
   }
 
@@ -180,26 +181,26 @@ function MessageBubble({
 
   return (
     <div className={`flex ${inbound ? "justify-start" : "justify-end"}`}>
-      <div className={`max-w-[80%] ${inbound ? "" : "text-right"}`}>
+      <div className={`max-w-[82%] min-w-0 ${inbound ? "" : "text-right"}`}>
         <div
-          className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
+          className={`whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
             inbound
-              ? "bg-white border border-slate-200 text-[#0F172A]"
-              : "bg-[#4F46E5] text-white"
+              ? "border border-border bg-surface-raised text-foreground-primary"
+              : "bg-accent text-white"
           }`}
         >
           {body}
         </div>
-        <p className="mt-1 text-[10px] text-slate-400">
+        <p className="mt-1 text-[10px] text-foreground-muted">
           {author} · {formatRelative(at)}
         </p>
         {inbound ? (
-          <p className="text-[10px] font-medium text-amber-700">
+          <p className="text-[10px] font-medium text-warning-text">
             {PLATFORM_LABELS[platform]} · {SIMULATED_LABEL} — this enquiry was never fetched from{" "}
             {PLATFORM_LABELS[platform]}.
           </p>
         ) : (
-          <p className="text-[10px] font-medium text-emerald-700">
+          <p className="text-[10px] font-medium text-success-text">
             {replyRecordedNote(platform)}
           </p>
         )}
@@ -227,21 +228,23 @@ function ConversationHeader({ conversation }: { conversation: Conversation }) {
 
   return (
     <Card className="p-4">
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         <Avatar
           name={conversation.customer.name}
           src={conversation.customer.avatarUrl}
           size="md"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-base font-bold text-[#0F172A]">{conversation.customer.name}</h2>
-            <span className="text-xs text-slate-500">{conversation.customer.handle}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-base font-bold text-foreground-primary">
+              {conversation.customer.name}
+            </h2>
+            <span className="min-w-0 truncate text-xs text-foreground-muted">{conversation.customer.handle}</span>
             {conversation.customer.city && (
-              <span className="text-xs text-slate-400">{conversation.customer.city}</span>
+              <span className="text-xs text-foreground-faint">{conversation.customer.city}</span>
             )}
             {history.returning && (
-              <Pill tone="violet" outline>
+              <Pill tone="violet" className="px-2 py-0.5 text-[10px]">
                 Returning customer
               </Pill>
             )}
@@ -251,21 +254,19 @@ function ConversationHeader({ conversation }: { conversation: Conversation }) {
                 selectCustomer(conversation.customer.id);
                 setActiveView("customers");
               }}
-              className="ml-auto text-[11px] font-semibold text-[#4F46E5] hover:underline"
+              className="ml-auto shrink-0 rounded text-[11px] font-semibold text-accent-text transition-colors hover:text-accent hover:focus-visible:outline-none hover:focus-visible:ring-2 hover:focus-visible:ring-accent/40"
             >
               Customer profile
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-              {channel.label}
-            </span>
-            <Pill tone={REPLY_STATUS_TONES[status]} outline>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Pill tone="amber" className="px-2 py-0.5 text-[10px]">{channel.label}</Pill>
+            <Pill tone={REPLY_STATUS_TONES[status]} outline className="px-2 py-0.5 text-[10px]">
               {REPLY_STATUS_LABELS[status]}
             </Pill>
             {conversation.intent && (
-              <Pill tone="indigo" outline>
+              <Pill tone="indigo" outline className="px-2 py-0.5 text-[10px]">
                 {INTENT_LABELS[conversation.intent]}
                 {conversation.confidence
                   ? ` · ${Math.round(conversation.confidence * 100)}%`
@@ -273,19 +274,19 @@ function ConversationHeader({ conversation }: { conversation: Conversation }) {
               </Pill>
             )}
             {conversation.escalated && (
-              <Pill tone="rose" outline>
+              <Pill tone="rose" className="px-2 py-0.5 text-[10px]">
                 Owner approval
               </Pill>
             )}
-            <Pill tone="slate" outline>
+            <Pill tone="slate" outline className="px-2 py-0.5 text-[10px]">
               {conversation.status === "open" ? "Open" : "Resolved"}
             </Pill>
           </div>
 
           {conversation.escalated && (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
-              <AlertTriangle size={14} className="mt-0.5 text-rose-600 shrink-0" />
-              <p className="text-xs text-rose-800">
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-danger-border bg-danger-soft px-3 py-2.5">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0 text-danger-text" />
+              <p className="min-w-0 text-xs leading-relaxed text-danger-text">
                 <span className="font-semibold">
                   Sensitive enquiry — owner confirmation required.{" "}
                 </span>
@@ -294,11 +295,11 @@ function ConversationHeader({ conversation }: { conversation: Conversation }) {
             </div>
           )}
 
-          <div className="mt-3 grid gap-2 text-[11px] text-slate-500 sm:grid-cols-2">
-            <p className="flex items-start gap-1.5">
-              <Link2 size={12} className="mt-0.5 text-slate-400 shrink-0" />
-              <span>
-                <span className="font-semibold text-slate-700">Came from: </span>
+          <div className="mt-3 grid min-w-0 gap-2 text-[11px] text-foreground-muted sm:grid-cols-2">
+            <p className="flex min-w-0 items-start gap-1.5">
+              <Link2 size={12} className="mt-0.5 shrink-0 text-foreground-faint" />
+              <span className="min-w-0">
+                <span className="font-semibold text-foreground-secondary">Came from: </span>
                 {attribution
                   ? `${ATTRIBUTION_KIND_LABELS[attribution.kind]} · ${attribution.label}`
                   : ATTRIBUTION_KIND_LABELS.direct}
@@ -307,10 +308,10 @@ function ConversationHeader({ conversation }: { conversation: Conversation }) {
                 {service ? ` · ${service.name}` : ""}
               </span>
             </p>
-            <p className="flex items-start gap-1.5">
-              <History size={12} className="mt-0.5 text-slate-400 shrink-0" />
-              <span>
-                <span className="font-semibold text-slate-700">History: </span>
+            <p className="flex min-w-0 items-start gap-1.5">
+              <History size={12} className="mt-0.5 shrink-0 text-foreground-faint" />
+              <span className="min-w-0">
+                <span className="font-semibold text-foreground-secondary">History: </span>
                 {history.enquiries} enquir{history.enquiries === 1 ? "y" : "ies"} ·{" "}
                 {history.conversations} thread{history.conversations === 1 ? "" : "s"} ·{" "}
                 {history.leads} lead{history.leads === 1 ? "" : "s"}
@@ -321,8 +322,8 @@ function ConversationHeader({ conversation }: { conversation: Conversation }) {
             </p>
           </div>
 
-          <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">{channel.detail}</p>
-          <p className="text-[11px] text-emerald-700 font-medium mt-1">
+          <p className="mt-2 text-[11px] leading-relaxed text-foreground-muted">{channel.detail}</p>
+          <p className="mt-1 text-[11px] font-medium text-success-text">
             {replyRecordedNote(conversation.platform)}
           </p>
         </div>
@@ -356,10 +357,10 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
   if (!draft) {
     return (
       <Card className="p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-[#0F172A]">No AI draft yet</p>
-            <p className="text-xs text-slate-500 mt-0.5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground-primary">No AI draft yet</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
               Generate a grounded draft from the business catalogue, services and policies. It
               stays a draft until you approve it.
             </p>
@@ -367,6 +368,7 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
           <Button
             size="sm"
             variant="secondary"
+            className="shrink-0"
             onClick={() => void generateDraft(conversationId)}
             loading={analysingConversationId === conversationId}
             disabled={replyRecorded}
@@ -376,7 +378,7 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
           </Button>
         </div>
         {replyRecorded && (
-          <p className="text-[11px] text-slate-400 mt-2">
+          <p className="mt-2 text-[11px] leading-relaxed text-foreground-muted">
             A reply for this enquiry is already recorded. A new draft is generated once the
             customer writes again.
           </p>
@@ -390,10 +392,10 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
 
   return (
     <Card className="p-4 space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-sm font-semibold text-[#0F172A]">AI reply draft</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold text-foreground-primary">AI reply draft</p>
             <Badge
               variant={
                 recorded
@@ -408,8 +410,8 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
               {DRAFT_STATUS_LABELS[draft.status]}
             </Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-1">{draft.summary}</p>
-          <p className="text-[11px] text-slate-400 mt-1">
+          <p className="mt-1 text-xs leading-relaxed text-foreground-muted">{draft.summary}</p>
+          <p className="mt-1 text-[11px] text-foreground-faint">
             {draft.providerLabel} · {draft.modelLabel} ·{" "}
             {Math.round(draft.confidence * 100)}% confidence
             {draft.edited ? " · edited by the owner" : ""}
@@ -418,6 +420,7 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
         <Button
           size="xs"
           variant="ghost"
+          className="shrink-0"
           onClick={() => void generateDraft(conversationId)}
           loading={analysingConversationId === conversationId}
           disabled={replyRecorded}
@@ -433,9 +436,9 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
       </div>
 
       {draft.escalatedReason && (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
-          <AlertTriangle size={14} className="mt-0.5 text-rose-600 shrink-0" />
-          <p className="text-xs text-rose-800">
+        <div className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-soft px-3 py-2.5">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-danger-text" />
+          <p className="min-w-0 text-xs leading-relaxed text-danger-text">
             <span className="font-semibold">Owner confirmation required. </span>
             {draft.escalatedReason}
           </p>
@@ -443,19 +446,19 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
       )}
 
       {draft.sources.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+        <div className="rounded-xl border border-border bg-surface-sunken p-3">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
             Knowledge sources used for this draft
           </p>
           <div className="space-y-2">
             {draft.sources.map((source) => (
-              <div key={`${source.kind}-${source.id}`} className="flex items-start gap-2">
-                <Badge variant="outline" className="text-[9px] shrink-0 mt-0.5">
+              <div key={`${source.kind}-${source.id}`} className="flex min-w-0 items-start gap-2">
+                <Badge variant="outline" className="mt-0.5 shrink-0 text-[9px]">
                   {source.kind.toUpperCase()}
                 </Badge>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#0F172A]">{source.label}</p>
-                  <p className="text-[10px] text-slate-500 break-words">{source.detail}</p>
+                  <p className="text-[11px] font-medium text-foreground-primary">{source.label}</p>
+                  <p className="break-words text-[10px] leading-relaxed text-foreground-muted">{source.detail}</p>
                 </div>
               </div>
             ))}
@@ -471,6 +474,7 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
           setDirty(true);
         }}
         readOnly={!editable}
+        aria-label="AI reply draft"
         className="text-[13px]"
       />
 
@@ -513,11 +517,12 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Reason for escalation (optional)"
-              className="flex-1 min-w-[180px] rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25"
+              aria-label="Reason for escalation"
+              className="min-w-[180px] flex-1 rounded-xl border border-border bg-surface-sunken px-3 py-1.5 text-xs text-foreground-primary transition-colors placeholder:text-foreground-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
             />
           </div>
           {replyRecorded && (
-            <p className="text-[11px] text-amber-700">
+            <p className="text-[11px] leading-relaxed text-warning-text">
               A reply for this enquiry is already recorded. Wait for a new message before
               recording another one.
             </p>
@@ -526,17 +531,19 @@ function DraftPanel({ conversationId }: { conversationId: string }) {
       )}
 
       {recorded && (
-        <p className="text-[11px] text-emerald-700 font-medium">
-          <ShieldCheck size={12} className="inline mr-1" />
-          {DRAFT_STATUS_LABELS.sent} —{" "}
-          {replyRecordedNote(
-            state.conversations.find((c) => c.id === draft.conversationId)?.platform ?? "instagram"
-          )}
+        <p className="flex items-start gap-1.5 text-[11px] font-medium text-success-text">
+          <ShieldCheck size={12} className="mt-0.5 shrink-0" />
+          <span>
+            {DRAFT_STATUS_LABELS.sent} —{" "}
+            {replyRecordedNote(
+              state.conversations.find((c) => c.id === draft.conversationId)?.platform ?? "instagram"
+            )}
+          </span>
         </p>
       )}
 
       {draft.status === "rejected" && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] leading-relaxed text-foreground-muted">
           This draft was rejected and the enquiry is still open. Edit it or regenerate a new
           draft.
         </p>
@@ -559,8 +566,8 @@ function ManualReplyPanel({ conversationId }: { conversationId: string }) {
 
   return (
     <Card className="p-4 space-y-2">
-      <p className="text-sm font-semibold text-[#0F172A]">Record a reply</p>
-      <p className="text-[11px] text-slate-500">
+      <p className="text-sm font-semibold text-foreground-primary">Record a reply</p>
+      <p className="text-[11px] leading-relaxed text-foreground-muted">
         Your reply is written to the BizConnect record only. It is not transmitted to{" "}
         {PLATFORM_LABELS[conversation.platform]}.
       </p>
@@ -569,14 +576,15 @@ function ManualReplyPanel({ conversationId }: { conversationId: string }) {
         value={reply}
         onChange={(e) => setReply(e.target.value)}
         placeholder="Write your reply…"
+        aria-label="Manual reply"
         className="text-[13px]"
       />
       {duplicate && (
-        <p className="text-[11px] text-amber-700">
+        <p className="text-[11px] leading-relaxed text-warning-text">
           This is the same reply that is already recorded — it will not be recorded twice.
         </p>
       )}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
           disabled={!reply.trim() || duplicate}
@@ -588,7 +596,7 @@ function ManualReplyPanel({ conversationId }: { conversationId: string }) {
           <Send size={14} />
           Record reply
         </Button>
-        <span className="text-[11px] text-emerald-700">
+        <span className="min-w-0 text-[11px] text-success-text">
           Recorded in BizConnect only · not sent to {PLATFORM_LABELS[conversation.platform]}
         </span>
       </div>
@@ -605,7 +613,7 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
   if (!lead) {
     return (
       <Card className="p-4">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs leading-relaxed text-foreground-muted">
           No lead yet. A lead is created when an approved reply or a manual reply is recorded.
         </p>
       </Card>
@@ -619,8 +627,8 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
 
   return (
     <Card className="p-4 space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-[#0F172A]">Lead</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-foreground-primary">Lead</p>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -628,11 +636,11 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
               selectLead(lead.id);
               setActiveView("leads");
             }}
-            className="text-[11px] font-semibold text-[#4F46E5] hover:underline"
+            className="rounded text-[11px] font-semibold text-accent-text transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             Open in Leads
           </button>
-          <Pill tone="emerald">{LEAD_STATUS_LABELS[lead.status]}</Pill>
+          <Pill tone="emerald" className="px-2 py-0.5 text-[10px]">{LEAD_STATUS_LABELS[lead.status]}</Pill>
         </div>
       </div>
 
@@ -642,43 +650,31 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
           selectCustomer(lead.customerId);
           setActiveView("customers");
         }}
-        className="text-[11px] font-semibold text-[#4F46E5] hover:underline"
+        className="block rounded text-[11px] font-semibold text-accent-text transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         Customer profile
       </button>
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        <div>
-          <p className="text-slate-400">Customer</p>
-          <p className="text-[#0F172A] font-medium">{lead.customerName}</p>
-        </div>
-        <div>
-          <p className="text-slate-400">Channel</p>
-          <p className="text-[#0F172A] font-medium">
-            {PLATFORM_LABELS[lead.source]} · {SIMULATED_LABEL}
-          </p>
-        </div>
-        <div>
-          <p className="text-slate-400">Intent</p>
-          <p className="text-[#0F172A] font-medium">{INTENT_LABELS[lead.intent]}</p>
-        </div>
-        <div>
-          <p className="text-slate-400">Potential</p>
-          <p className="text-[#0F172A] font-medium">{formatInr(lead.potentialValueInr)}</p>
-        </div>
-        <div>
-          <p className="text-slate-400">Product</p>
-          <p className="text-[#0F172A] font-medium">{product?.name ?? "—"}</p>
-        </div>
-        <div>
-          <p className="text-slate-400">Service</p>
-          <p className="text-[#0F172A] font-medium">{service?.name ?? "—"}</p>
-        </div>
+
+      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+        {[
+          { label: "Customer", value: lead.customerName },
+          { label: "Channel", value: `${PLATFORM_LABELS[lead.source]} · ${SIMULATED_LABEL}` },
+          { label: "Intent", value: INTENT_LABELS[lead.intent] },
+          { label: "Potential", value: formatInr(lead.potentialValueInr) },
+          { label: "Product", value: product?.name ?? "—" },
+          { label: "Service", value: service?.name ?? "—" },
+        ].map((item) => (
+          <div key={item.label} className="min-w-0 rounded-xl border border-border-subtle bg-surface-sunken p-2.5">
+            <p className="text-[10px] text-foreground-muted">{item.label}</p>
+            <p className="mt-0.5 break-words font-medium text-foreground-primary">{item.value}</p>
+          </div>
+        ))}
       </div>
 
-      <p className="text-[11px] text-slate-500 flex items-start gap-1.5">
-        <Link2 size={12} className="mt-0.5 text-slate-400 shrink-0" />
+      <p className="flex min-w-0 items-start gap-1.5 text-[11px] leading-relaxed text-foreground-muted">
+        <Link2 size={12} className="mt-0.5 shrink-0 text-foreground-faint" />
         <span>
-          <span className="font-semibold text-slate-700">Attribution: </span>
+          <span className="font-semibold text-foreground-secondary">Attribution: </span>
           {attribution
             ? `${ATTRIBUTION_KIND_LABELS[attribution.kind]} · ${attribution.label}`
             : ATTRIBUTION_KIND_LABELS.direct}
@@ -686,17 +682,21 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
         </span>
       </p>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div
+        className="flex flex-wrap gap-1.5"
+        role="group"
+        aria-label="Lead stage"
+      >
         {stages.map((stage) => (
           <button
             key={stage}
             type="button"
             onClick={() => setLeadStatus(lead.id, stage)}
             aria-pressed={lead.status === stage}
-            className={`rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors ${
+            className={`rounded-lg border px-2 py-1 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
               lead.status === stage
-                ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4338CA]"
-                : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                ? "border-accent bg-accent-soft text-accent-text"
+                : "border-border text-foreground-muted hover:border-border-strong hover:bg-surface-raised hover:text-foreground-secondary"
             }`}
           >
             {LEAD_STATUS_LABELS[stage]}
@@ -705,10 +705,11 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
       </div>
 
       {lead.notes.length > 0 && (
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 rounded-xl border border-border-subtle bg-surface-sunken p-3">
           {lead.notes.map((entry) => (
-            <p key={entry.id} className="text-[11px] text-slate-500">
-              <span className="font-semibold text-slate-700">{entry.author}:</span> {entry.body}
+            <p key={entry.id} className="text-[11px] leading-relaxed text-foreground-muted">
+              <span className="font-semibold text-foreground-secondary">{entry.author}:</span>{" "}
+              {entry.body}
             </p>
           ))}
         </div>
@@ -719,7 +720,8 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Add a follow-up note"
-          className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25"
+          aria-label="Follow-up note"
+          className="min-w-0 flex-1 rounded-xl border border-border bg-surface-sunken px-3 py-1.5 text-xs text-foreground-primary transition-colors placeholder:text-foreground-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
         />
         <Button
           size="xs"
@@ -739,24 +741,34 @@ function LeadPanel({ conversationId }: { conversationId: string }) {
 
 function ActivityPanel({ conversationId }: { conversationId: string }) {
   const { state } = useWorkspace();
+  const { setActiveView } = useApp();
   const events = activityForEntity(state, { conversationId });
   const run = runForConversation(state, conversationId);
 
   return (
     <Card className="p-4 space-y-3">
-      <p className="text-sm font-semibold text-[#0F172A]">Activity</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-foreground-primary">Activity</p>
+        <button
+          type="button"
+          onClick={() => setActiveView("activity")}
+          className="rounded text-[11px] font-semibold text-accent-text transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          View all
+        </button>
+      </div>
 
       {run && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <div className="rounded-xl border border-border bg-surface-sunken p-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-foreground-muted">
             Automation run · {run.status.replace("_", " ")}
           </p>
           <ol className="mt-2 space-y-1.5">
             {run.steps.map((step) => (
-              <li key={step.id} className="flex items-start gap-2 text-xs text-slate-600">
-                <ChevronRight size={13} className="mt-0.5 text-slate-400 shrink-0" />
-                <span>
-                  <span className="font-medium text-[#0F172A]">{step.label}</span>
+              <li key={step.id} className="flex min-w-0 items-start gap-2 text-xs">
+                <ChevronRight size={13} className="mt-0.5 shrink-0 text-foreground-faint" />
+                <span className="min-w-0 leading-relaxed text-foreground-muted">
+                  <span className="font-medium text-foreground-primary">{step.label}</span>
                   {step.detail ? ` — ${step.detail}` : ""}
                 </span>
               </li>
@@ -765,16 +777,110 @@ function ActivityPanel({ conversationId }: { conversationId: string }) {
         </div>
       )}
 
-      <ol className="space-y-2">
-        {events.map((event) => (
-          <li key={event.id} className="border-l-2 border-slate-100 pl-3">
-            <p className="text-xs font-medium text-[#0F172A]">{event.title}</p>
-            {event.detail && <p className="text-[11px] text-slate-500">{event.detail}</p>}
-            <p className="text-[10px] text-slate-400">{formatRelative(event.at)}</p>
+      {events.length === 0 ? (
+        <p className="text-xs leading-relaxed text-foreground-muted">
+          No activity has been logged for this conversation yet.
+        </p>
+      ) : (
+        <ol className="space-y-2">
+          {events.map((event) => (
+            <li key={event.id} className="border-l-2 border-border pl-3">
+              <p className="text-xs font-medium text-foreground-primary">{event.title}</p>
+              {event.detail && (
+                <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted">{event.detail}</p>
+              )}
+              <p className="mt-0.5 text-[10px] text-foreground-faint">{formatRelative(event.at)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Owner workflow                                                     */
+/* ------------------------------------------------------------------ */
+
+type WorkflowState = "done" | "waiting" | "needs-owner" | "empty";
+
+const WORKFLOW_TONES: Record<WorkflowState, string> = {
+  done: "border-success-border bg-success-soft text-success-text",
+  waiting: "border-border bg-surface-sunken text-foreground-muted",
+  "needs-owner": "border-warning-border bg-warning-soft text-warning-text",
+  empty: "border-border bg-surface-sunken text-foreground-faint",
+};
+
+function OwnerWorkflowStrip({ conversation }: { conversation: Conversation }) {
+  const { state } = useWorkspace();
+  const messages = messagesForConversation(state, conversation.id);
+  const draft = latestDraftForConversation(state, conversation.id);
+  const lead = leadForConversation(state, conversation.id);
+  const activity = activityForEntity(state, { conversationId: conversation.id });
+  const replyRecorded = hasRecordedReply(state, conversation.id);
+  const status = replyStatusFor(state, conversation);
+
+  const steps: Array<{ label: string; note: string; state: WorkflowState }> = [
+    {
+      label: "Enquiry",
+      note: messages.some((message) => message.direction === "inbound")
+        ? "Received"
+        : "No inbound message",
+      state: messages.some((message) => message.direction === "inbound") ? "done" : "empty",
+    },
+    {
+      label: "Review",
+      note: conversation.status === "open" ? "Thread open" : "Thread resolved",
+      state: "done",
+    },
+    {
+      label: "Knowledge draft",
+      note: draft ? DRAFT_STATUS_LABELS[draft.status] : "No draft",
+      state: draft ? (draft.sources.length > 0 ? "done" : "waiting") : "empty",
+    },
+    {
+      label: "Owner approval",
+      note: replyRecorded
+        ? "Reply recorded"
+        : status === "escalated"
+          ? "Owner decision needed"
+          : draft
+            ? "Awaiting decision"
+            : "Draft needed",
+      state: replyRecorded ? "done" : status === "escalated" ? "needs-owner" : "waiting",
+    },
+    {
+      label: "Lead",
+      note: lead ? LEAD_STATUS_LABELS[lead.status] : "Opens after a reply",
+      state: lead ? "done" : "empty",
+    },
+    {
+      label: "Activity",
+      note: activity.length === 0 ? "No events" : `${activity.length} event${activity.length === 1 ? "" : "s"}`,
+      state: activity.length === 0 ? "empty" : "done",
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Owner workflow progress"
+      className="rounded-2xl border border-border bg-surface p-2 shadow-card"
+    >
+      <ol className="flex gap-1.5 overflow-x-auto pb-0.5">
+        {steps.map((step, index) => (
+          <li
+            key={step.label}
+            className={`flex min-w-[9rem] shrink-0 items-center gap-2 rounded-xl border px-2.5 py-2 ${WORKFLOW_TONES[step.state]}`}
+          >
+            <span className="text-[10px] font-bold tabular-nums opacity-70">{index + 1}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-[11px] font-semibold">{step.label}</span>
+              <span className="block truncate text-[10px] opacity-80">{step.note}</span>
+            </span>
           </li>
         ))}
       </ol>
-    </Card>
+    </section>
   );
 }
 
@@ -799,7 +905,7 @@ function InboxSourceSwitch({
 }) {
   return (
     <div
-      className="mt-3 flex items-center gap-1.5"
+      className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-surface-sunken p-1"
       role="group"
       aria-label="Inbox source"
     >
@@ -814,16 +920,16 @@ function InboxSourceSwitch({
           type="button"
           aria-pressed={source === option.id}
           onClick={() => onPick(option.id)}
-          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
             source === option.id
-              ? "bg-[#0F172A] text-white"
-              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              ? "bg-accent text-white shadow-elevated"
+              : "text-foreground-muted hover:bg-surface-raised hover:text-foreground-secondary"
           }`}
         >
           {option.label}
         </button>
       ))}
-      <span className="text-[10px] text-slate-400">
+      <span className="ml-auto pr-1 text-[10px] text-foreground-muted">
         {source === "demo" ? "this browser" : "your account"}
       </span>
     </div>
@@ -862,25 +968,33 @@ export function InboxView() {
 
   if (source === "live") {
     return (
-      <div className="h-[calc(100dvh-3.5rem)] lg:h-screen overflow-y-auto bg-slate-50/40">
+      <div className="h-[calc(100dvh-3.5rem)] min-w-0 overflow-y-auto bg-surface lg:h-screen">
         <LiveEnquiriesSection onBack={() => setSource("demo")} />
       </div>
     );
   }
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden">
+    <div className="flex h-[calc(100dvh-3.5rem)] min-w-0 overflow-hidden bg-surface lg:h-screen">
       {/* List pane */}
-      <div
-        className={`w-full md:w-80 lg:w-96 shrink-0 border-r border-slate-200 bg-white flex-col overflow-hidden ${
+      <aside
+        className={`w-full shrink-0 flex-col overflow-hidden border-r border-border bg-surface md:w-80 lg:w-96 ${
           focusConversationId ? "hidden md:flex" : "flex"
         }`}
+        aria-label="Conversation list"
       >
-        <div className="px-4 pt-4 pb-3 border-b border-slate-100">
+        <div className="border-b border-border-subtle px-3 pb-3 pt-3 sm:px-4">
           <div className="flex items-center gap-2">
-            <Inbox size={18} className="text-[#4F46E5]" />
-            <h1 className="text-base font-bold text-[#0F172A]">Business Inbox</h1>
-            <Badge variant="outline" className="ml-auto">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-raised">
+              <Inbox size={16} className="text-accent-text" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-base font-bold tracking-tight text-foreground-primary">
+                Business Inbox
+              </h1>
+              <p className="text-[10px] text-foreground-muted">Owner workspace</p>
+            </div>
+            <Badge variant="outline" className="shrink-0">
               {plan.name}
             </Badge>
           </div>
@@ -891,53 +1005,58 @@ export function InboxView() {
             <WorkspaceTabs />
           </div>
 
-          <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+          <p className="mt-2 text-[11px] leading-relaxed text-foreground-muted">
             An internal BizConnect record. Every reply is stored here only — no external platform
             is connected and nothing is ever sent.
           </p>
 
-          <div className="mt-3 flex items-center gap-3 text-[11px] text-slate-500">
-            <span>
-              AI requests left <span className="font-semibold text-[#0F172A]">{aiDraftsRemaining}</span>
-            </span>
-            <span>
-              Leads left <span className="font-semibold text-[#0F172A]">{leadsRemaining}</span>
-            </span>
-            <span>
-              Threads{" "}
-              <span className="font-semibold text-[#0F172A]">
+          <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+            <div className="min-w-0 rounded-xl border border-border-subtle bg-surface-sunken px-2.5 py-2">
+              <dt className="truncate text-[10px] text-foreground-muted">AI left</dt>
+              <dd className="mt-0.5 font-bold text-foreground-primary">{aiDraftsRemaining}</dd>
+            </div>
+            <div className="min-w-0 rounded-xl border border-border-subtle bg-surface-sunken px-2.5 py-2">
+              <dt className="truncate text-[10px] text-foreground-muted">Leads left</dt>
+              <dd className="mt-0.5 font-bold text-foreground-primary">{leadsRemaining}</dd>
+            </div>
+            <div className="min-w-0 rounded-xl border border-border-subtle bg-surface-sunken px-2.5 py-2">
+              <dt className="truncate text-[10px] text-foreground-muted">Threads</dt>
+              <dd className="mt-0.5 font-bold text-foreground-primary">
                 {scopedConversations(state).length}/{plan.limits.conversations}
-              </span>
-            </span>
-          </div>
+              </dd>
+            </div>
+          </dl>
 
-          <div className="mt-3 relative">
+          <div className="relative mt-3">
             <Search
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted"
+              aria-hidden="true"
             />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search customers and messages"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25"
+              aria-label="Search customers and messages"
+              className="w-full rounded-xl border border-border bg-surface-sunken py-2 pl-9 pr-3 text-xs text-foreground-primary transition-colors placeholder:text-foreground-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
             />
           </div>
 
-          <div className="mt-2 flex gap-1 flex-wrap">
+          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" aria-label="Inbox filters">
             {INBOX_FILTERS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setFilter(item.id)}
-                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                aria-pressed={filter === item.id}
+                className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                   filter === item.id
-                    ? "bg-[#4F46E5] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-accent text-white"
+                    : "bg-surface-sunken text-foreground-muted hover:bg-surface-raised hover:text-foreground-secondary"
                 }`}
               >
                 {item.label}
-                <span className="ml-1 opacity-70">{counts[item.id]}</span>
+                <span className="ml-1 opacity-75">{counts[item.id]}</span>
               </button>
             ))}
           </div>
@@ -946,7 +1065,8 @@ export function InboxView() {
             <select
               value={scenarioId}
               onChange={(e) => setScenarioId(e.target.value)}
-              className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25"
+              aria-label="Demo enquiry scenario"
+              className="min-w-0 flex-1 rounded-xl border border-border bg-surface-sunken px-2.5 py-2 text-[11px] text-foreground-primary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
             >
               {ENQUIRY_SCENARIOS.map((scenario) => (
                 <option key={scenario.id} value={scenario.id}>
@@ -955,8 +1075,9 @@ export function InboxView() {
               ))}
             </select>
             <Button
-              size="xs"
+              size="sm"
               variant="secondary"
+              className="shrink-0"
               onClick={() => {
                 void introduceEnquiry(scenarioId);
               }}
@@ -968,9 +1089,13 @@ export function InboxView() {
 
         <div className="flex-1 overflow-y-auto">
           {conversations.length === 0 && (
-            <p className="text-xs text-slate-400 text-center py-10 px-4">
-              No conversations match this filter.
-            </p>
+            <div className="px-4 py-12 text-center">
+              <Search size={24} className="mx-auto mb-2 text-border-strong" aria-hidden="true" />
+              <p className="text-xs font-semibold text-foreground-secondary">No conversations match this filter.</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-foreground-muted">
+                Clear the search or choose another filter.
+              </p>
+            </div>
           )}
           {conversations.map((conversation) => (
             <ConversationRow
@@ -984,79 +1109,92 @@ export function InboxView() {
           ))}
         </div>
 
-        <div className="px-4 py-2 border-t border-slate-100 flex items-center justify-between">
-          <span className="text-[10px] text-slate-400">
+        <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-3 py-2 sm:px-4">
+          <span className="truncate text-[10px] text-foreground-muted">
             Stored in this browser · {plan.name} plan
           </span>
           <button
             type="button"
             onClick={resetWorkspace}
             title="Restore the seeded demo workspace"
-            className="text-[10px] font-semibold text-slate-400 hover:text-[#0F172A]"
+            className="shrink-0 rounded text-[10px] font-semibold text-foreground-muted transition-colors hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             Reset demo workspace
           </button>
         </div>
-      </div>
+      </aside>
 
       {/* Detail pane */}
       <div
-        className={`flex-1 flex-col overflow-y-auto bg-slate-50/40 ${
+        className={`min-w-0 flex-1 flex-col overflow-y-auto bg-canvas/20 ${
           focusConversationId ? "flex" : "hidden md:flex"
         }`}
       >
         {notice && (
-          <div className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-            <AlertTriangle size={14} className="mt-0.5 text-amber-600 shrink-0" />
-            <p className="text-xs text-amber-800 flex-1">{notice}</p>
-            <button type="button" onClick={dismissNotice}>
-              <X size={14} className="text-amber-700" />
+          <div className="mx-3 mt-3 flex items-start gap-2 rounded-xl border border-warning-border bg-warning-soft px-3 py-2.5 sm:mx-4">
+            <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning-text" aria-hidden="true" />
+            <p className="min-w-0 flex-1 text-xs leading-relaxed text-warning-text">{notice}</p>
+            <button
+              type="button"
+              onClick={dismissNotice}
+              aria-label="Dismiss notice"
+              className="shrink-0 rounded p-0.5 text-warning-text transition-colors hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning-text/50"
+            >
+              <X size={14} />
             </button>
           </div>
         )}
 
         {!selected ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center py-20">
-            <Inbox size={30} className="text-slate-300 mb-3" />
-            <p className="text-sm font-semibold text-[#0F172A]">No conversation selected</p>
-            <p className="text-xs text-slate-500 mt-1 max-w-sm">
+          <div className="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
+            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-raised">
+              <Inbox size={24} className="text-accent-text" aria-hidden="true" />
+            </span>
+            <p className="font-display text-base font-semibold text-foreground-primary">No conversation selected</p>
+            <p className="mt-2 max-w-md text-xs leading-relaxed text-foreground-muted">
               Pick a conversation on the left, or introduce a demo enquiry to see the full flow:
               enquiry → AI draft → your approval → a recorded reply and a lead.
             </p>
           </div>
         ) : (
-          <div className="p-4 space-y-3 max-w-3xl w-full mx-auto">
+          <div className="mx-auto w-full max-w-4xl space-y-3 p-3 sm:p-4">
             <button
               type="button"
               onClick={() => selectConversation(null)}
-              className="md:hidden text-xs font-semibold text-[#4F46E5]"
+              className="md:hidden rounded text-xs font-semibold text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               ← All conversations
             </button>
 
+            <OwnerWorkflowStrip conversation={selected} />
             <ConversationHeader conversation={selected} />
 
             {/* Messages */}
-            <Card className="p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-[#0F172A]">Conversation history</p>
-                <span className="text-[11px] text-slate-400">
+            <Card className="p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-foreground-primary">Conversation history</p>
+                <span className="shrink-0 text-[11px] text-foreground-muted">
                   {messages.length} message{messages.length === 1 ? "" : "s"}
                 </span>
               </div>
-              {messages.length === 0 && (
-                <p className="text-xs text-slate-400">No messages in this conversation yet.</p>
+              {messages.length === 0 ? (
+                <p className="text-xs leading-relaxed text-foreground-muted">
+                  No messages in this conversation yet.
+                </p>
+              ) : (
+                <div className="max-h-[34rem] space-y-3 overflow-y-auto pr-1">
+                  {messages.map((message) => (
+                    <MessageBubble
+                      key={message.id}
+                      direction={message.direction}
+                      author={message.authorName}
+                      body={message.body}
+                      at={message.at}
+                      platform={message.platform}
+                    />
+                  ))}
+                </div>
               )}
-              {messages.map((message) => (
-                <MessageBubble
-                  key={message.id}
-                  direction={message.direction}
-                  author={message.authorName}
-                  body={message.body}
-                  at={message.at}
-                  platform={message.platform}
-                />
-              ))}
             </Card>
 
             {/* Draft */}
@@ -1065,15 +1203,14 @@ export function InboxView() {
             {/* Manual reply */}
             <ManualReplyPanel conversationId={selected.id} />
 
-            {/* Lead */}
-            <LeadPanel conversationId={selected.id} />
+            <div className="grid gap-3 xl:grid-cols-2">
+              <LeadPanel conversationId={selected.id} />
+              <ActivityPanel conversationId={selected.id} />
+            </div>
 
-            {/* Activity */}
-            <ActivityPanel conversationId={selected.id} />
-
-            <p className="text-[11px] text-slate-400 flex items-center gap-1.5 pb-4">
-              <UserRound size={12} />
-              Owner: {state.profile.ownerName} · {state.business.name}
+            <p className="flex min-w-0 items-start gap-1.5 pb-2 text-[11px] leading-relaxed text-foreground-muted">
+              <UserRound size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>Owner: {state.profile.ownerName} · {state.business.name}</span>
             </p>
           </div>
         )}

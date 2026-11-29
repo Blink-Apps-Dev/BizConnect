@@ -1,21 +1,21 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Bot,
   Briefcase,
   Home,
   Inbox,
-  Store,
-  Sparkles,
   MessageCircle,
-  Users,
-  User,
-  Target,
-  Activity,
-  BookOpen,
-  LineChart,
   Plug,
+  Radar,
+  Settings2,
+  Store,
+  Target,
+  Users,
 } from "lucide-react";
 import { useApp, type ViewId } from "@/app/context/AppContext";
 import { useAuth } from "@/app/context/AuthContext";
@@ -24,21 +24,45 @@ import { activeLeadCount, inboxCounts } from "@/lib/workspace/selectors";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui";
 
-const NAV: { id: ViewId; label: string; icon: typeof Home }[] = [
-  { id: "feed", label: "Feed", icon: Home },
-  { id: "business", label: "Business", icon: Briefcase },
-  { id: "inbox", label: "Business Inbox", icon: Inbox },
-  { id: "leads", label: "Leads", icon: Target },
-  { id: "customers", label: "Customers", icon: Users },
-  { id: "activity", label: "Activity", icon: Activity },
-  { id: "knowledge", label: "Knowledge", icon: BookOpen },
-  { id: "finance", label: "Finance", icon: LineChart },
-  { id: "social", label: "Connections", icon: Plug },
-  { id: "marketplace", label: "Marketplace", icon: Store },
-  { id: "ai", label: "AI", icon: Sparkles },
-  { id: "chat", label: "Chat", icon: MessageCircle },
-  { id: "orgs", label: "Orgs", icon: Users },
-  { id: "profile", label: "Profile", icon: User },
+type NavItem = {
+  id: ViewId;
+  label: string;
+  icon: typeof Home;
+  badge?: "needs_reply" | "leads" | "unread";
+};
+
+const NAV_SECTIONS: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: "Business workspace",
+    items: [
+      { id: "pulse", label: "Pulse", icon: Radar },
+      { id: "business", label: "Business", icon: Briefcase },
+      { id: "inbox", label: "Inbox", icon: Inbox, badge: "needs_reply" },
+      { id: "leads", label: "Leads", icon: Target, badge: "leads" },
+      { id: "customers", label: "Customers", icon: Users },
+      { id: "knowledge", label: "Knowledge", icon: BookOpen },
+      { id: "activity", label: "Activity", icon: Activity, badge: "unread" },
+      { id: "finance", label: "Finance", icon: BarChart3 },
+      { id: "finance-ai", label: "Finance AI", icon: Bot },
+    ],
+  },
+  {
+    label: "Community",
+    items: [
+      { id: "feed", label: "Feed", icon: Home },
+      { id: "marketplace", label: "Marketplace", icon: Store },
+      { id: "chat", label: "Chat", icon: MessageCircle },
+      { id: "orgs", label: "Organizations", icon: Users },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { id: "social", label: "Connections", icon: Plug },
+      { id: "ai", label: "Shared AI", icon: Bot },
+      { id: "profile", label: "Profile", icon: Settings2 },
+    ],
+  },
 ];
 
 export function Sidebar() {
@@ -47,7 +71,6 @@ export function Sidebar() {
   const { user, signOut, authMode } = useAuth();
   const router = useRouter();
   const { state, unreadNotifications } = useWorkspace();
-  const [hovered, setHovered] = useState<string | null>(null);
 
   const needsReply = inboxCounts(state).needs_reply;
   const activeLeads = activeLeadCount(state);
@@ -65,90 +88,96 @@ export function Sidebar() {
     }
   };
 
+  const badgeValue = (badge: NavItem["badge"]) => {
+    if (badge === "needs_reply") return needsReply;
+    if (badge === "leads") return activeLeads;
+    if (badge === "unread") return unreadNotifications;
+    return 0;
+  };
+
   return (
-    <aside className="hidden lg:flex flex-col w-[240px] xl:w-[260px] shrink-0 border-r border-slate-200 bg-white h-screen sticky top-0 z-30">
-      {/* Logo */}
-      <div className="px-5 py-5 border-b border-slate-100">
+    <aside className="hidden h-screen w-[240px] shrink-0 flex-col border-r border-border bg-surface/95 lg:flex xl:w-[264px]">
+      <div className="border-b border-border px-5 py-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#7C3AED] flex items-center justify-center">
-            <span className="text-white font-bold text-sm tracking-tight">B</span>
+          <div className="grid h-9 w-9 place-items-center rounded-xl border border-accent/30 bg-accent-soft">
+            <span className="font-display text-sm font-extrabold tracking-tight text-accent-text">
+              B
+            </span>
           </div>
-          <span className="font-['Plus_Jakarta_Sans',sans-serif] text-[17px] font-bold text-[#0F172A] tracking-[-0.01em]">
-            BizConnect
-          </span>
+          <div>
+            <p className="font-display text-[17px] font-bold tracking-[-0.01em] text-foreground-primary">
+              BizConnect
+            </p>
+            <p className="text-[10px] font-medium tracking-wide text-foreground-faint">
+              Local demo workspace
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 py-3 px-3 space-y-0.5 overflow-y-auto">
-        {NAV.map((item) => {
-          const Icon = item.icon;
-          const active = activeView === item.id;
-          const hov = hovered === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveView(item.id)}
-              onMouseEnter={() => setHovered(item.id)}
-              onMouseLeave={() => setHovered(null)}
-              className={cn(
-                "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150",
-                active
-                  ? "bg-[#EEF2FF] text-[#4F46E5]"
-                  : hov
-                    ? "bg-slate-50 text-[#0F172A]"
-                    : "text-slate-600"
-              )}
-            >
-              <Icon
-                size={20}
-                className={cn(
-                  "shrink-0 transition-colors duration-150",
-                  active ? "text-[#4F46E5]" : "text-slate-400"
-                )}
-              />
-              {item.label}
-              {item.id === "inbox" && needsReply > 0 && (
-                <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#4F46E5] text-[10px] font-bold">
-                  {needsReply}
-                </span>
-              )}
-              {item.id === "leads" && activeLeads > 0 && (
-                <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#4F46E5] text-[10px] font-bold">
-                  {activeLeads}
-                </span>
-              )}
-              {item.id === "knowledge" && (
-                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#ECFDF5] text-[#047857]">
-                  KB
-                </span>
-              )}
-              {item.id === "social" && (
-                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FEF3C7] text-[#B45309]">
-                  Beta
-                </span>
-              )}
-              {item.id === "activity" && unreadNotifications > 0 && (
-                <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#B91C1C] text-[10px] font-bold">
-                  {unreadNotifications}
-                </span>
-              )}
-              {item.id === "ai" && (
-                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] text-white">
-                  AI
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav
+        className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+        aria-label="Main navigation"
+      >
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.label}>
+            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-foreground-faint">
+              {section.label}
+            </p>
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const active = activeView === item.id;
+                const count = badgeValue(item.badge);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setActiveView(item.id)}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                      active
+                        ? "bg-accent-soft text-accent-text"
+                        : "text-foreground-muted hover:bg-surface-raised hover:text-foreground-primary"
+                    )}
+                  >
+                    <Icon
+                      size={17}
+                      className={cn(
+                        "shrink-0",
+                        active ? "text-accent-text" : "text-foreground-faint"
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {count > 0 && (
+                      <span
+                        className={cn(
+                          "min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold",
+                          item.badge === "unread"
+                            ? "bg-danger-soft text-danger-text"
+                            : "bg-accent/15 text-accent-text"
+                        )}
+                        aria-label={`${count} needing attention`}
+                      >
+                        {count > 99 ? "99+" : count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      {/* Account: opens the auth dialog, and signs out a real session */}
-      <div className="px-3 pb-4 border-t border-slate-100 pt-3">
+      <div className="border-t border-border px-3 py-3">
         <button
           type="button"
           onClick={() => setAuthOpen(true)}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-50 transition-colors text-left"
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           aria-label={user ? `Account for ${user.email ?? "signed-in user"}` : "Sign in"}
         >
           <Avatar
@@ -157,14 +186,14 @@ export function Sidebar() {
             size="sm"
           />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-[#0F172A] truncate">
+            <p className="truncate text-sm font-medium text-foreground-primary">
               {user?.displayName ?? user?.email ?? currentPersona.name}
             </p>
-            <p className="text-xs text-slate-500 truncate">
+            <p className="truncate text-xs text-foreground-muted">
               {user
                 ? "Signed in"
                 : isStoreAccount
-                  ? "Store Account"
+                  ? "Store account"
                   : currentPersona.roleLabel}
             </p>
           </div>
@@ -173,7 +202,7 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="w-full mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-[#0F172A] transition-colors text-left"
+            className="mt-1 w-full rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-foreground-muted transition-colors hover:bg-surface-raised hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             Sign out
           </button>

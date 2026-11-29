@@ -87,12 +87,141 @@ export interface AssistantAnswer {
   currency: string;
   /** Questions this same report can also answer. */
   followUps: string[];
+  /**
+   * Which dataset the answered figures came from, stated on every turn so a
+   * demonstration number can never be read as ledger money. `unknown` means the
+   * caller could not prove it and the answer says so out loud.
+   */
+  source: AssistantSourceKind;
+}
+
+/**
+ * The single place the source claim is made. `report.source` only describes
+ * the rows that fell inside the window, so an empty period reports `"none"`
+ * and cannot say where its (absent) figures came from; the caller's declared
+ * source is used for that case. A declaration that contradicts a non-empty
+ * report loses to the report, because the report is what the figures were
+ * actually built from.
+ */
+function sourceFor(request: AssistantRequest): { kind: AssistantSourceKind; note: string } {
+  const declared = request.source ?? "unknown";
+  const fromReport = request.report.source;
+  const kind: AssistantSourceKind = fromReport === "none" ? declared : fromReport;
+
+  if (kind === "demo") {
+    return {
+      kind,
+      note: "Demonstration dataset — these figures are labelled example records, not your stored ledger.",
+    };
+  }
+  if (kind === "stored") {
+    return {
+      kind,
+      note: "Your stored ledger — recorded by this business, not demonstration rows.",
+    };
+  }
+  return {
+    kind,
+    note: "The dataset behind these figures was not identified when the question was asked, so this answer may be from either the demonstration set or a stored ledger.",
+  };
+}
+
+/** Appended to the reasoning so the dataset is always stated with the figure. */
+function withSource(detail: string, note: string): string {
+  return `${detail} ${note}`;
+}
+
+/** What a view claims is on screen, and what the answer must be grounded in. */
+export interface AssistantContext {
+  businessId: string;
+  periodLabel: string;
+  source: "demo" | "stored";
+}
+
+export type ContextVerdict =
+  | { ok: true }
+  | { ok: false; reason: "no_report" | "business" | "period" | "source"; message: string };
+
+/**
+ * Decides whether an open assistant may answer at all. The question is only
+ * answerable from the exact report the user is looking at: a different
+ * business, a different period or a different dataset each get their own plain
+ * refusal rather than a confident figure from somewhere else.
+ */
+export function checkAssistantContext(
+  context: AssistantContext | null | undefined,
+  report: FinancialReport | null | undefined,
+): ContextVerdict {
+  if (!report || !context) {
+    return {
+      ok: false,
+      reason: "no_report",
+      message: "No financial report is loaded, so there is nothing to answer from. Choose a period and a source first.",
+    };
+  }
+  if (typeof context.businessId !== "string" || context.businessId.length === 0) {
+    return {
+      ok: false,
+      reason: "business",
+      message: "The report has no business identity, so no answer can be attributed to it.",
+    };
+  }
+  if (context.source === "demo" && report.source === "stored") {
+    return {
+      ok: false,
+      reason: "source",
+      message: "This box was opened against the demonstration dataset, but the loaded report holds stored ledger records. Reload the report you are looking at.",
+    };
+  }
+  if (context.source === "stored" && report.source === "demo") {
+    return {
+      ok: false,
+      reason: "source",
+      message: "This box was opened against your stored ledger, but the loaded report holds demonstration records. Reload the report you are looking at.",
+    };
+  }
+  if (context.periodLabel !== report.period.label) {
+    return {
+      ok: false,
+      reason: "period",
+      message: `The figures on screen now cover ${report.period.label}, not ${context.periodLabel}. Ask again against the period you can see.`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Every answer leaves this function, so a turn can never reach the screen
+ * without stating its period and the dataset its figures came from.
+ */
+function stamp(
+  request: AssistantRequest,
+  answer: AssistantAnswer,
+): AssistantAnswer {
+  const source = sourceFor(request);
+  return {
+    ...answer,
+    source: source.kind,
+    detail: answer.detail.includes(source.note)
+      ? answer.detail
+      : withSource(answer.detail, source.note),
+  };
 }
 
 export interface AssistantRequest {
   report: FinancialReport;
   question: string;
+  /**
+   * The dataset the on-screen report was built from. A caller that does not
+   * know which source produced the figures must say so with `unknown` — which
+   * is the default — because an unlabelled answer could be read as coming from
+   * the business's real ledger when it came from the demonstration rows.
+   */
+  source?: AssistantSourceKind;
 }
+
+/** What the caller can honestly claim about the report it hands over. */
+export type AssistantSourceKind = "demo" | "stored" | "unknown";
 
 export const ASSISTANT_LABEL = "Rule-based, computed in BizConnect";
 
@@ -193,6 +322,7 @@ function emptyAnswer(
     periodLabel: request.report.period.label,
     currency: "",
     followUps: ["What was my revenue?", "Is a converted lead income?"],
+    source: "unknown",
     ...extra,
   };
 }
@@ -209,6 +339,7 @@ function notFinancial(request: AssistantRequest): AssistantAnswer {
     periodLabel: request.report.period.label,
     currency: "",
     followUps: SUGGESTED_QUESTIONS.slice(0, 3).map((question) => question),
+    source: "unknown",
   };
 }
 
@@ -254,6 +385,7 @@ function totalAnswer(
     followUps: single
       ? ["What did I spend most on?", "Which item earned the most?", "How does this period compare with the last?"]
       : ["What was my revenue?", "Is a converted lead income?"],
+    source: "unknown",
   };
 }
 
@@ -279,6 +411,7 @@ function averageSaleAnswer(request: AssistantRequest, group: CurrencyGroup): Ass
     periodLabel: request.report.period.label,
     currency: group.currency,
     followUps: ["Which item earned the most?", "What was my revenue?"],
+    source: "unknown",
   };
 }
 
@@ -303,6 +436,7 @@ function bestProductAnswer(request: AssistantRequest, group: CurrencyGroup): Ass
     periodLabel: request.report.period.label,
     currency: top.currency,
     followUps: ["What did I spend most on?", "What was my revenue?", "How many sales did I record?"],
+    source: "unknown",
   };
 }
 
@@ -325,6 +459,7 @@ function productAnswer(
     periodLabel: request.report.period.label,
     currency: product.currency,
     followUps: ["Which item earned the most?", "What was my revenue?", "Is a converted lead income?"],
+    source: "unknown",
   };
 }
 
@@ -357,6 +492,7 @@ function categoryAnswer(
     periodLabel: request.report.period.label,
     currency: category.currency,
     followUps: ["What was my revenue?", "Which item earned the most?", "Is my profit negative?"],
+    source: "unknown",
   };
 }
 
@@ -376,6 +512,7 @@ function monthAnswer(
       periodLabel: request.report.period.label,
       currency: group.currency,
       followUps: ["What was my revenue?", "How many sales did I record?"],
+      source: "unknown",
     };
   }
   return {
@@ -392,6 +529,7 @@ function monthAnswer(
     periodLabel: request.report.period.label,
     currency: group.currency,
     followUps: ["What was my revenue?", "How does this period compare with the last?"],
+    source: "unknown",
   };
 }
 
@@ -411,6 +549,7 @@ function comparisonAnswer(request: AssistantRequest, group: CurrencyGroup): Assi
       periodLabel: request.report.period.label,
       currency: group.currency,
       followUps: ["What was my revenue?", "What did I spend most on?"],
+      source: "unknown",
     };
   }
   return {
@@ -428,6 +567,7 @@ function comparisonAnswer(request: AssistantRequest, group: CurrencyGroup): Assi
     periodLabel: request.report.period.label,
     currency: comparison.currency,
     followUps: ["What did I spend most on?", "Which item earned the most?"],
+    source: "unknown",
   };
 }
 
@@ -450,6 +590,7 @@ function excludedAnswer(request: AssistantRequest): AssistantAnswer {
     periodLabel: request.report.period.label,
     currency: "",
     followUps: ["What was my revenue?", "How many sales did I record?"],
+    source: "unknown",
   };
 }
 
@@ -470,6 +611,7 @@ function leadIsNotIncomeAnswer(request: AssistantRequest, group: CurrencyGroup |
     periodLabel: request.report.period.label,
     currency: group?.currency ?? "",
     followUps: ["What was my revenue?", "What did I spend most on?"],
+    source: "unknown",
   };
 }
 
@@ -492,6 +634,7 @@ function insightsAnswer(request: AssistantRequest): AssistantAnswer {
     periodLabel: request.report.period.label,
     currency: request.report.primary?.currency ?? "",
     followUps: ["Which item earned the most?", "What did I spend most on?"],
+    source: "unknown",
   };
 }
 
@@ -512,6 +655,7 @@ function recordCountAnswer(request: AssistantRequest): AssistantAnswer {
     periodLabel: report.period.label,
     currency: "",
     followUps: ["What was my revenue?", "What did I spend most on?"],
+    source: "unknown",
   };
 }
 
@@ -531,6 +675,7 @@ function periodAnswer(request: AssistantRequest): AssistantAnswer {
     periodLabel: report.period.label,
     currency: report.singleCurrency ? (report.primary?.currency ?? "") : "",
     followUps: ["What was my revenue?", "How many sales did I record?"],
+    source: "unknown",
   };
 }
 
@@ -601,7 +746,16 @@ function namedEntityAnswer(
   return null;
 }
 
+/**
+ * The only public way to get an answer. Every branch below is stamped, so a
+ * turn that reaches the screen always states which dataset its figures came
+ * from — or says plainly that the caller could not identify it.
+ */
 export function answerFinancialQuestion(request: AssistantRequest): AssistantAnswer {
+  return stamp(request, answerFromRequest(request));
+}
+
+function answerFromRequest(request: AssistantRequest): AssistantAnswer {
   const text = normalise(request.question ?? "");
   const report = request.report;
 

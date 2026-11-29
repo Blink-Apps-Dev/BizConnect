@@ -43,13 +43,13 @@ export function WorkspaceTabs() {
             className={cn(
               "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors",
               active
-                ? "bg-[#4F46E5] text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                ? "bg-accent text-white"
+                : "bg-surface-raised text-foreground-secondary hover:bg-surface-raised"
             )}
           >
             {tab.label}
             {count !== null && count > 0 && (
-              <span className={cn("ml-1 opacity-75", active ? "text-white" : "text-slate-500")}>
+              <span className={cn("ml-1 opacity-75", active ? "text-white" : "text-foreground-muted")}>
                 {count}
               </span>
             )}

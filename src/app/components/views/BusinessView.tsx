@@ -43,7 +43,7 @@ type PortfolioState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "ready"; businesses: BusinessView[]; limit: BusinessLimit }
-  | { status: "unavailable" };
+  | { status: "unavailable"; message: string };
 
 
 /* ------------------------------------------------------------------ */
@@ -138,7 +138,7 @@ function CreateBusinessForm({
   return (
     <form className="space-y-5" onSubmit={handleSubmit} noValidate>
       <div>
-        <label htmlFor={nameId} className="text-xs font-semibold text-[#334155]">
+        <label htmlFor={nameId} className="text-xs font-semibold text-foreground-secondary">
           Business name
         </label>
         <input
@@ -160,26 +160,26 @@ function CreateBusinessForm({
             INPUT_CLASS,
             "mt-1",
             errors.name
-              ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/25"
-              : "border-[#E2E8F0]",
+              ? "border-danger focus:border-danger focus:ring-[#EF4444]/25"
+              : "border-border",
           )}
         />
         <div className="mt-1 flex items-start justify-between gap-3">
           <p
             id={nameErrorId}
-            className={cn("text-[11px]", errors.name ? "text-[#EF4444]" : "text-slate-500")}
+            className={cn("text-[11px]", errors.name ? "text-danger-text" : "text-foreground-muted")}
             role={errors.name ? "alert" : undefined}
           >
             {errors.name ?? "The name people will see for this business."}
           </p>
-          <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+          <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">
             {name.trim().length}/{BUSINESS_NAME_MAX_LENGTH}
           </span>
         </div>
       </div>
 
       <div>
-        <label htmlFor={categoryId} className="text-xs font-semibold text-[#334155]">
+        <label htmlFor={categoryId} className="text-xs font-semibold text-foreground-secondary">
           Category
         </label>
         <select
@@ -197,8 +197,8 @@ function CreateBusinessForm({
             INPUT_CLASS,
             "mt-1 appearance-none",
             errors.category
-              ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/25"
-              : "border-[#E2E8F0]",
+              ? "border-danger focus:border-danger focus:ring-[#EF4444]/25"
+              : "border-border",
           )}
         >
           {BUSINESS_CATEGORIES.map((option) => (
@@ -209,7 +209,7 @@ function CreateBusinessForm({
         </select>
         <p
           id={categoryErrorId}
-          className={cn("text-[11px] mt-1", errors.category ? "text-[#EF4444]" : "text-slate-500")}
+          className={cn("text-[11px] mt-1", errors.category ? "text-danger-text" : "text-foreground-muted")}
           role={errors.category ? "alert" : undefined}
         >
           {errors.category ?? "Used to group your business in BizConnect."}
@@ -217,8 +217,8 @@ function CreateBusinessForm({
       </div>
 
       <div>
-        <label htmlFor={descriptionId} className="text-xs font-semibold text-[#334155]">
-          Short description <span className="font-normal text-slate-400">(optional)</span>
+        <label htmlFor={descriptionId} className="text-xs font-semibold text-foreground-secondary">
+          Short description <span className="font-normal text-foreground-muted">(optional)</span>
         </label>
         <textarea
           id={descriptionId}
@@ -238,8 +238,8 @@ function CreateBusinessForm({
             INPUT_CLASS,
             "mt-1 resize-none",
             errors.description
-              ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/25"
-              : "border-[#E2E8F0]",
+              ? "border-danger focus:border-danger focus:ring-[#EF4444]/25"
+              : "border-border",
           )}
         />
         <div className="mt-1 flex items-start justify-between gap-3">
@@ -247,13 +247,13 @@ function CreateBusinessForm({
             id={descriptionErrorId}
             className={cn(
               "text-[11px]",
-              errors.description ? "text-[#EF4444]" : "text-slate-500",
+              errors.description ? "text-danger-text" : "text-foreground-muted",
             )}
             role={errors.description ? "alert" : undefined}
           >
             {errors.description ?? "You can refine this later."}
           </p>
-          <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+          <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">
             {description.trim().length}/{BUSINESS_DESCRIPTION_MAX_LENGTH}
           </span>
         </div>
@@ -261,7 +261,7 @@ function CreateBusinessForm({
 
       <div aria-live="polite">
         {feedback && (
-          <p className="text-xs rounded-lg px-3 py-2 bg-[#FEF2F2] text-[#B91C1C]" role="alert">
+          <p className="text-xs rounded-lg px-3 py-2 bg-danger-soft text-danger-text" role="alert">
             {feedback}
           </p>
         )}
@@ -271,7 +271,7 @@ function CreateBusinessForm({
         <Button type="submit" variant="primary" loading={submitting} disabled={disabled}>
           Create business
         </Button>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-foreground-muted">
           You become the owner. This cannot be undone here.
         </p>
       </div>
@@ -307,7 +307,7 @@ function BusinessDetail({
       <button
         type="button"
         onClick={onBack}
-        className="text-xs font-semibold text-[#4F46E5] hover:underline"
+        className="text-xs font-semibold text-accent-text hover:underline"
       >
         ← All businesses
       </button>
@@ -322,8 +322,8 @@ function BusinessDetail({
             className={cn(
               "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
               section === item.id
-                ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
-                : "border-[#E2E8F0] bg-white text-slate-600 hover:border-[#CBD5E1]",
+                ? "border-accent bg-accent-soft text-accent-text"
+                : "border-border bg-surface text-foreground-secondary hover:border-border-strong",
             )}
           >
             {item.label}
@@ -341,10 +341,10 @@ function BusinessDetail({
         />
       ) : business.handle.length === 0 ? (
         <Card className="p-6">
-          <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h2 className="text-base font-bold text-foreground-primary font-display">
             No enquiry address yet
           </h2>
-          <p className="text-sm text-slate-600 mt-1.5">
+          <p className="text-sm text-foreground-secondary mt-1.5">
             An enquiry is filed against a business handle, and this business does not have
             one. Set the handle on the Overview tab first.
           </p>
@@ -386,12 +386,19 @@ export function BusinessView() {
       const payload: unknown = await response.json().catch(() => null);
 
       if (response.status === 401) {
-        setPortfolio({ status: "idle" });
+        setPortfolio({
+          status: "unavailable",
+          message:
+            "The request to load your businesses was unauthorized. Try again or sign in again.",
+        });
         return;
       }
 
       if (!response.ok) {
-        setPortfolio({ status: "unavailable" });
+        setPortfolio({
+          status: "unavailable",
+          message: "Your businesses could not be loaded. Please try again.",
+        });
         return;
       }
 
@@ -418,7 +425,10 @@ export function BusinessView() {
         },
       });
     } catch {
-      setPortfolio({ status: "unavailable" });
+      setPortfolio({
+        status: "unavailable",
+        message: "Your businesses could not be loaded. Please try again.",
+      });
     }
   }, []);
 
@@ -444,22 +454,22 @@ export function BusinessView() {
       <div className="max-w-3xl mx-auto px-4 py-6">
         <Card className="p-6">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-              <Briefcase size={18} className="text-[#4F46E5]" />
+            <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+              <Briefcase size={18} className="text-accent-text" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+                <h1 className="text-lg font-bold text-foreground-primary font-display">
                   Business
                 </h1>
                 <Badge variant="outline">Local demo</Badge>
               </div>
-              <p className="text-sm text-slate-600 mt-1.5">
+              <p className="text-sm text-foreground-secondary mt-1.5">
                 Creating a business needs a signed-in BizConnect account. This
                 browser demo has no account, so no business is created and nothing
                 here is saved.
               </p>
-              <p className="text-xs text-slate-500 mt-2">
+              <p className="text-xs text-foreground-muted mt-2">
                 Set <code className="mx-1">AUTH_MODE=supabase</code> with a Supabase
                 project to try the real workflow.
               </p>
@@ -478,13 +488,13 @@ export function BusinessView() {
     return (
       <div className="max-w-3xl mx-auto px-4 py-6">
         <Card className="p-6" aria-busy="true">
-          <h1 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h1 className="text-lg font-bold text-foreground-primary font-display">
             Business
           </h1>
-          <p className="text-sm text-slate-500 mt-1">Checking your session…</p>
+          <p className="text-sm text-foreground-muted mt-1">Checking your session…</p>
           <div className="mt-4 space-y-3" aria-hidden="true">
-            <div className="h-3 w-2/3 rounded bg-slate-100 animate-pulse" />
-            <div className="h-24 w-full rounded-xl bg-slate-100 animate-pulse" />
+            <div className="h-3 w-2/3 rounded bg-surface-raised animate-pulse" />
+            <div className="h-24 w-full rounded-xl bg-surface-raised animate-pulse" />
           </div>
         </Card>
       </div>
@@ -493,28 +503,33 @@ export function BusinessView() {
 
   if (!user) {
     const unavailable = auth.status === "error";
+    const checking = auth.status === "loading";
     return (
       <div className="max-w-3xl mx-auto px-4 py-6">
-        <Card className="p-6">
-          <h1 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+        <Card className="p-6" aria-busy={checking}>
+          <h1 className="text-lg font-bold text-foreground-primary font-display">
             Business
           </h1>
-          <p className="text-sm text-slate-600 mt-1.5" role={unavailable ? "alert" : undefined}>
-            {unavailable
-              ? auth.error ?? "We could not verify your session right now."
-              : "Sign in to create a business and manage it."}
+          <p className="text-sm text-foreground-secondary mt-1.5" role={unavailable ? "alert" : checking ? "status" : undefined}>
+            {checking
+              ? "Checking your session…"
+              : unavailable
+                ? auth.error ?? "We could not verify your session right now."
+                : "Sign in to create a business and manage it."}
           </p>
-          <div className="mt-4">
-            {unavailable ? (
-              <Button variant="secondary" onClick={() => void auth.refresh()}>
-                Try again
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={() => setAuthOpen(true)}>
-                Sign in
-              </Button>
-            )}
-          </div>
+          {!checking && (
+            <div className="mt-4">
+              {unavailable ? (
+                <Button variant="secondary" onClick={() => void auth.refresh()}>
+                  Try again
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => setAuthOpen(true)}>
+                  Sign in
+                </Button>
+              )}
+            </div>
+          )}
         </Card>
       </div>
     );
@@ -528,12 +543,12 @@ export function BusinessView() {
     return (
       <div className="max-w-3xl mx-auto px-4 py-6">
         <Card className="p-6" aria-busy="true">
-          <h1 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h1 className="text-lg font-bold text-foreground-primary font-display">
             Business
           </h1>
-          <p className="text-sm text-slate-500 mt-1">Loading your businesses…</p>
+          <p className="text-sm text-foreground-muted mt-1">Loading your businesses…</p>
           <div className="mt-4 space-y-3" aria-hidden="true">
-            <div className="h-24 w-full rounded-xl bg-slate-100 animate-pulse" />
+            <div className="h-24 w-full rounded-xl bg-surface-raised animate-pulse" />
           </div>
         </Card>
       </div>
@@ -544,15 +559,18 @@ export function BusinessView() {
     return (
       <div className="max-w-3xl mx-auto px-4 py-6">
         <Card className="p-6">
-          <h1 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h1 className="text-lg font-bold text-foreground-primary font-display">
             Business
           </h1>
-          <p className="text-sm text-slate-600 mt-1.5" role="alert">
-            Your businesses could not be loaded. Please try again.
+          <p className="text-sm text-foreground-secondary mt-1.5 break-words" role="alert">
+            {portfolio.message}
           </p>
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => void load()}>
               Try again
+            </Button>
+            <Button variant="primary" onClick={() => setAuthOpen(true)}>
+              Sign in again
             </Button>
           </div>
         </Card>
@@ -567,10 +585,10 @@ export function BusinessView() {
     <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h1 className="text-xl font-bold text-foreground-primary font-display">
             Business
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-foreground-muted mt-0.5">
             {limit.owned} of {limit.accountLimit} business
             {limit.accountLimit === 1 ? "" : "es"} used on this account.
           </p>
@@ -584,7 +602,7 @@ export function BusinessView() {
 
       {notice && (
         <p
-          className="text-xs rounded-lg px-3 py-2 bg-[#ECFDF5] text-[#047857] flex items-center gap-1.5"
+          className="text-xs rounded-lg px-3 py-2 bg-success-soft text-success-text flex items-center gap-1.5"
           role="status"
         >
           <Check size={13} />
@@ -619,14 +637,14 @@ export function BusinessView() {
           {businesses.length === 0 ? (
             <Card className="p-6">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-                  <Briefcase size={18} className="text-[#4F46E5]" />
+                <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+                  <Briefcase size={18} className="text-accent-text" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+                  <h2 className="text-base font-bold text-foreground-primary font-display">
                     You have no business yet
                   </h2>
-                  <p className="text-sm text-slate-600 mt-1">
+                  <p className="text-sm text-foreground-secondary mt-1">
                     Create one to get an owner account. The name you choose is shown
                     to people you work with in BizConnect.
                   </p>
@@ -646,14 +664,14 @@ export function BusinessView() {
                     className="w-full flex items-center gap-3 text-left"
                     aria-label={`Open ${business.name}`}
                   >
-                    <div className="w-11 h-11 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-                      <Briefcase size={18} className="text-[#4F46E5]" />
+                    <div className="w-11 h-11 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+                      <Briefcase size={18} className="text-accent-text" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-[#0F172A] truncate">
+                      <p className="text-sm font-semibold text-foreground-primary truncate">
                         {business.name}
                       </p>
-                      <p className="text-xs text-slate-500 truncate">
+                      <p className="text-xs text-foreground-muted truncate">
                         {business.category || "General"}
                         {business.handle ? ` · @${business.handle}` : ""}
                       </p>
@@ -661,7 +679,7 @@ export function BusinessView() {
                     <Badge variant="success">
                       {business.role === "owner" ? "Owner" : business.role}
                     </Badge>
-                    <ChevronRight size={16} className="text-slate-300 shrink-0" />
+                    <ChevronRight size={16} className="text-border-strong shrink-0" />
                   </button>
                 </Card>
               ))}
@@ -671,10 +689,10 @@ export function BusinessView() {
           {limit.canCreate ? (
             <Card className="p-6">
               <div className="mb-4">
-                <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+                <h2 className="text-base font-bold text-foreground-primary font-display">
                   {businesses.length === 0 ? "Create your business" : "Add another business"}
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-foreground-muted mt-0.5">
                   {remaining} slot{remaining === 1 ? "" : "s"} left on your current plan.
                 </p>
               </div>
@@ -689,16 +707,16 @@ export function BusinessView() {
             </Card>
           ) : (
             <Card className="p-6">
-              <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+              <h2 className="text-base font-bold text-foreground-primary font-display">
                 Business allowance reached
               </h2>
-              <p className="text-sm text-slate-600 mt-1.5">
+              <p className="text-sm text-foreground-secondary mt-1.5">
                 This account can own {limit.accountLimit} business
                 {limit.accountLimit === 1 ? "" : "es"} on its current plan, and all
                 of them are in use. The limit is enforced by the database, not by
                 this screen.
               </p>
-              <p className="text-xs text-slate-500 mt-2">
+              <p className="text-xs text-foreground-muted mt-2">
                 Additional businesses require a plan change. Payments are not part
                 of this build.
               </p>

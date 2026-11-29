@@ -43,6 +43,7 @@ import {
   ENQUIRY_BODY_LIMIT_BYTES,
   REPLY_BODY_LIMIT_BYTES,
   STATUS_BODY_LIMIT_BYTES,
+  parseEnquiryListQuery,
 } from "./validation";
 
 export interface EnquiryEndpointDeps {
@@ -162,12 +163,21 @@ export async function handleEnquiries(
   const method = requireMethod(request, ENQUIRY_LIST_METHODS);
   if (method) return guardResponse(method, ENQUIRY_LIST_METHODS.join(", "));
 
+  let search: string;
+  try {
+    search = new URL(request.url).search;
+  } catch {
+    return apiError(400, "invalid_request", "Choose a valid enquiry page.");
+  }
+  const options = parseEnquiryListQuery(search);
+  if (!options.ok) return apiError(400, "invalid_request", options.message);
+
   return withSession(deps, async (enquiries) => {
     if (!isUuid(businessId)) {
       return apiError(404, "business_not_found", ENQUIRY_NOT_FOUND_MESSAGE);
     }
 
-    const loaded = await loadPipeline(enquiries, businessId);
+    const loaded = await loadPipeline(enquiries, businessId, options.value);
     if (loaded.kind !== "ready") {
       return loaded.kind === "unauthenticated"
         ? apiError(401, "unauthenticated", UNAUTHENTICATED_MESSAGE)
@@ -175,7 +185,14 @@ export async function handleEnquiries(
     }
 
     return jsonResponse(
-      { threads: loaded.threads, counts: loaded.counts, total: loaded.total },
+      {
+        threads: loaded.threads,
+        counts: loaded.counts,
+        total: loaded.total,
+        page: loaded.page,
+        pageSize: loaded.pageSize,
+        hasMore: loaded.hasMore,
+      },
       200,
     );
   });

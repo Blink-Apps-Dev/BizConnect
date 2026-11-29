@@ -43,7 +43,7 @@ function formatDate(value: string | null | undefined): string | null {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5]";
+  "w-full rounded-xl border bg-surface px-3 py-2.5 text-sm text-foreground-primary placeholder:text-foreground-muted transition-all focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent";
 
 export function AccountSettingsCard() {
   const auth = useAuth();
@@ -131,21 +131,21 @@ export function AccountSettingsCard() {
     return (
       <Card className="p-6">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-            <UserRound size={18} className="text-[#4F46E5]" />
+          <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+            <UserRound size={18} className="text-accent-text" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+              <h2 className="text-lg font-bold text-foreground-primary font-display">
                 Account
               </h2>
               <Badge variant="outline">Local demo</Badge>
             </div>
-            <p className="text-sm text-slate-600 mt-1.5">
+            <p className="text-sm text-foreground-secondary mt-1.5">
               You are browsing the local demo. Sign-in and profile editing are
               disabled here, and nothing on this page is saved to a real account.
             </p>
-            <p className="text-xs text-slate-500 mt-2">
+            <p className="text-xs text-foreground-muted mt-2">
               The persona and workspace settings below are sample data stored in
               this browser.
             </p>
@@ -162,14 +162,14 @@ export function AccountSettingsCard() {
   if (auth.status === "loading" && !auth.user) {
     return (
       <Card className="p-6" aria-busy="true">
-        <h2 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+        <h2 className="text-lg font-bold text-foreground-primary font-display">
           Account
         </h2>
-        <p className="text-sm text-slate-500 mt-1">Checking your session…</p>
+        <p className="text-sm text-foreground-muted mt-1">Checking your session…</p>
         <div className="mt-4 space-y-3" aria-hidden="true">
-          <div className="h-3 w-2/3 rounded bg-slate-100 animate-pulse" />
-          <div className="h-9 w-full rounded-xl bg-slate-100 animate-pulse" />
-          <div className="h-9 w-1/2 rounded-xl bg-slate-100 animate-pulse" />
+          <div className="h-3 w-2/3 rounded bg-surface-raised animate-pulse" />
+          <div className="h-9 w-full rounded-xl bg-surface-raised animate-pulse" />
+          <div className="h-9 w-1/2 rounded-xl bg-surface-raised animate-pulse" />
         </div>
       </Card>
     );
@@ -179,10 +179,10 @@ export function AccountSettingsCard() {
     const unavailable = auth.status === "error";
     return (
       <Card className="p-6">
-        <h2 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+        <h2 className="text-lg font-bold text-foreground-primary font-display">
           Account
         </h2>
-        <p className="text-sm text-slate-600 mt-1.5" role={unavailable ? "alert" : undefined}>
+        <p className="text-sm text-foreground-secondary mt-1.5" role={unavailable ? "alert" : undefined}>
           {unavailable
             ? auth.error ?? "We could not verify your session right now."
             : "You are signed out. Sign in to manage your account."}
@@ -212,10 +212,10 @@ export function AccountSettingsCard() {
         <div className="flex items-start gap-3 min-w-0">
           <Avatar name={auth.user.displayName ?? auth.user.email ?? "Account"} size="lg" />
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <h2 className="text-lg font-bold text-foreground-primary font-display">
               Account
             </h2>
-            <p className="text-sm text-slate-500 truncate">
+            <p className="text-sm text-foreground-muted truncate">
               {auth.user.displayName?.trim() || auth.user.email || "Signed-in account"}
             </p>
           </div>
@@ -227,7 +227,7 @@ export function AccountSettingsCard() {
         <div>
           <label
             htmlFor={nameId}
-            className="text-xs font-semibold text-[#334155]"
+            className="text-xs font-semibold text-foreground-secondary"
           >
             Display name
           </label>
@@ -251,8 +251,8 @@ export function AccountSettingsCard() {
               INPUT_CLASS,
               "mt-1",
               fieldError
-                ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/25"
-                : "border-[#E2E8F0]",
+                ? "border-danger focus:border-danger focus:ring-[#EF4444]/25"
+                : "border-border",
             )}
           />
           <div className="mt-1 flex items-start justify-between gap-3">
@@ -260,21 +260,21 @@ export function AccountSettingsCard() {
               id={nameErrorId}
               className={cn(
                 "text-[11px]",
-                fieldError ? "text-[#EF4444]" : "text-slate-500",
+                fieldError ? "text-danger-text" : "text-foreground-muted",
               )}
               role={fieldError ? "alert" : undefined}
             >
               {fieldError ??
                 "Used on your own profile only. Business names are managed separately."}
             </p>
-            <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+            <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">
               {draft.trim().length}/{DISPLAY_NAME_MAX_LENGTH}
             </span>
           </div>
         </div>
 
         <div>
-          <label htmlFor={emailId} className="text-xs font-semibold text-[#334155]">
+          <label htmlFor={emailId} className="text-xs font-semibold text-foreground-secondary">
             Email
           </label>
           <input
@@ -284,19 +284,19 @@ export function AccountSettingsCard() {
             readOnly
             placeholder="No email on this account"
             aria-describedby={`${emailId}-note`}
-            className={cn(INPUT_CLASS, "mt-1 border-[#E2E8F0] bg-slate-50 text-slate-600")}
+            className={cn(INPUT_CLASS, "mt-1 border-border bg-surface-raised text-foreground-secondary")}
           />
-          <p id={`${emailId}-note`} className="text-[11px] text-slate-500 mt-1">
+          <p id={`${emailId}-note`} className="text-[11px] text-foreground-muted mt-1">
             Changing your email address is not available yet.
           </p>
         </div>
 
         {memberSince && (
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="rounded-xl bg-surface-raised border border-border px-3 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
               Member since
             </p>
-            <p className="text-sm text-[#0F172A] mt-0.5">{memberSince}</p>
+            <p className="text-sm text-foreground-primary mt-0.5">{memberSince}</p>
           </div>
         )}
 
@@ -306,8 +306,8 @@ export function AccountSettingsCard() {
               className={cn(
                 "flex items-start gap-1.5 text-xs rounded-lg px-3 py-2",
                 feedback.tone === "success"
-                  ? "bg-[#ECFDF5] text-[#047857]"
-                  : "bg-[#FEF2F2] text-[#B91C1C]",
+                  ? "bg-success-soft text-success-text"
+                  : "bg-danger-soft text-danger-text",
               )}
               role={feedback.tone === "error" ? "alert" : "status"}
             >

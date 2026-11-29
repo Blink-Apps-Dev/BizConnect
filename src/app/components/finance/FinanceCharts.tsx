@@ -43,11 +43,14 @@ export interface BreakdownRow {
 }
 
 const PALETTE = {
-  revenue: "#4F46E5",
-  expense: "#F59E0B",
-  profit: "#059669",
-  axis: "#94A3B8",
-  grid: "#E2E8F0",
+  revenue: "#818cf8",
+  expense: "#fbbf24",
+  profit: "#34d399",
+  axis: "#9aaabd",
+  grid: "#1b2637",
+  point: "#111928",
+  label: "#c3cede",
+  labelMuted: "#6d7e95",
 } as const;
 
 /** Whole currency units, truncated: an axis label never invents a cent. */
@@ -109,9 +112,9 @@ export function MonthlyTrendChart({
 
   if (drawn.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
-        <p className="text-sm text-slate-600">Nothing recorded yet</p>
-        <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">{captionFor(points, currency)}</p>
+      <div className="rounded-xl border border-dashed border-border bg-surface-sunken px-4 py-8 text-center">
+        <p className="text-sm text-foreground-secondary">Nothing recorded yet</p>
+        <p className="text-xs text-foreground-muted mt-1 max-w-md mx-auto">{captionFor(points, currency)}</p>
       </div>
     );
   }
@@ -197,7 +200,7 @@ export function MonthlyTrendChart({
                     cx={centreFor(index)}
                     cy={yFor(point.netProfitMinorUnits)}
                     r={3}
-                    fill="#FFFFFF"
+                    fill={PALETTE.point}
                     stroke={PALETTE.profit}
                     strokeWidth={2}
                   >
@@ -215,7 +218,7 @@ export function MonthlyTrendChart({
               y={height - 16}
               textAnchor="middle"
               fontSize={9}
-              fill={point.hasData ? "#334155" : PALETTE.axis}
+              fill={point.hasData ? PALETTE.label : PALETTE.labelMuted}
             >
               {point.label}
             </text>
@@ -223,7 +226,7 @@ export function MonthlyTrendChart({
         </svg>
       </div>
 
-      <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+      <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-foreground-secondary">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-block w-3 h-3 rounded-sm" style={{ background: PALETTE.revenue }} />
           Recorded sales
@@ -236,7 +239,7 @@ export function MonthlyTrendChart({
           <span aria-hidden="true" className="inline-block w-3 h-0.5" style={{ background: PALETTE.profit }} />
           Net profit
         </span>
-        <span className="text-slate-400">
+        <span className="text-foreground-muted">
           Axis labels are whole {currency}, truncated from the integer minor-unit totals behind every bar.
         </span>
       </figcaption>
@@ -290,7 +293,7 @@ export function BreakdownBars({
   countUnit: string;
 }) {
   if (rows.length === 0) {
-    return <p className="text-xs text-slate-500 py-2">{emptyLabel}</p>;
+    return <p className="text-xs text-foreground-muted py-2">{emptyLabel}</p>;
   }
 
   const colour = tone === "revenue" ? PALETTE.revenue : PALETTE.expense;
@@ -308,18 +311,18 @@ export function BreakdownBars({
           return (
             <li key={`${row.label}-${index}`} className="min-w-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span className="text-xs font-semibold text-[#0F172A] min-w-0 break-words">
+                <span className="text-xs font-semibold text-foreground-primary min-w-0 break-words">
                   {row.label}
                 </span>
-                <span className="text-xs tabular-nums text-slate-600">
+                <span className="text-xs tabular-nums text-foreground-secondary">
                   {formatMinorUnits(row.amountMinorUnits, currency)}
-                  <span className="text-slate-400 ml-1.5">
+                  <span className="text-foreground-muted ml-1.5">
                     {formatBasisPoints(row.shareBasisPoints)} · {row.count} {countUnit}
                   </span>
                 </span>
               </div>
               <div
-                className="mt-1 h-2.5 rounded-full bg-slate-100 overflow-hidden"
+                className="mt-1 h-2.5 rounded-full bg-surface-raised overflow-hidden"
                 role="img"
                 aria-label={`${row.label}: ${formatMinorUnits(row.amountMinorUnits, currency)}, ${formatBasisPoints(row.shareBasisPoints)} of the ${tone === "revenue" ? "recorded sales" : "spending"} in this period`}
               >

@@ -67,7 +67,7 @@ export function Avatar({
     <div className={cn(
       "relative shrink-0 overflow-hidden rounded-full ring-2 ring-transparent transition-all",
       sizeMeta.px,
-      ring && "ring-[#4F46E5]/40",
+      ring && "ring-accent/40",
       className
     )}>
       {useImage ? (
@@ -80,20 +80,20 @@ export function Avatar({
           className="w-full h-full object-cover"
         />
       ) : (
-        <div className="w-full h-full bg-gradient-to-br from-[#E0E7FF] to-[#C7D2FE] flex items-center justify-center text-[#4F46E5] font-bold text-sm tracking-wide select-none">
+        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#20294A] to-[#0C1322] text-sm font-bold tracking-wide text-accent-text select-none">
           {initials}
         </div>
       )}
       {online !== null && (
         <span
           className={cn(
-            "absolute bottom-0 right-0 rounded-full border-2 border-white/80 block",
+            "absolute bottom-0 right-0 block rounded-full border-2 border-surface",
             size === "xs"
               ? "w-2 h-2"
               : size === "sm"
               ? "w-2.5 h-2.5"
               : "w-3 h-3",
-            online ? "bg-[#10B981]" : "bg-[#CBD5E1]"
+            online ? "bg-success" : "bg-border-strong"
           )}
         />
       )}
@@ -120,17 +120,17 @@ interface ButtonProps
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-[#4F46E5] text-white border-transparent hover:bg-[#4338CA] shadow-sm shadow-[#4F46E5]/20 active:translate-y-[1px] active:shadow-inner",
+    "bg-accent text-white border border-accent hover:bg-accent-hover hover:border-accent-hover shadow-elevated active:translate-y-[1px]",
   secondary:
-    "bg-white text-[#0F172A] border border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC] active:translate-y-[1px]",
+    "bg-surface-raised text-foreground-primary border border-border hover:border-border-strong hover:bg-[#172133] active:translate-y-[1px]",
   ghost:
-    "bg-transparent text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] active:translate-y-[1px]",
+    "bg-transparent text-foreground-secondary border border-transparent hover:bg-surface-raised hover:text-foreground-primary active:translate-y-[1px]",
   emerald:
-    "bg-[#10B981] text-white border-transparent hover:bg-[#059669] shadow-sm shadow-[#10B981]/20 active:translate-y-[1px]",
+    "bg-success text-white border border-success hover:bg-[#059669] shadow-elevated active:translate-y-[1px]",
   violet:
-    "bg-gradient-to-r from-[#7C3AED] to-[#D946EF] text-white border-transparent hover:opacity-90 shadow-sm",
+    "bg-accent text-white border border-accent hover:bg-accent-hover shadow-elevated active:translate-y-[1px]",
   destructive:
-    "bg-[#EF4444] text-white border-transparent hover:bg-[#DC2626] active:translate-y-[1px]",
+    "bg-danger text-white border border-danger hover:bg-[#be123c] shadow-elevated active:translate-y-[1px]",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -152,7 +152,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-semibold tracking-tight transition-all duration-150 whitespace-nowrap",
+        "inline-flex items-center justify-center gap-2 font-semibold tracking-tight whitespace-nowrap transition duration-150 focus-visible:ring-2 focus-visible:ring-accent/45 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
         VARIANTS[variant],
         BUTTON_SIZES[size],
         className,
@@ -190,11 +190,11 @@ interface BadgeProps {
 }
 
 const BADGE_VARIANTS: Record<BadgeVariant, string> = {
-  default: "bg-[#EEF2FF] text-[#4F46E5] border-[#C7D2FE]",
-  outline: "bg-transparent text-slate-600 border-slate-200",
-  success: "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]",
-  warning: "bg-[#FEF3C7] text-[#D97706] border-[#FCD34D]",
-  destructive: "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]",
+  default: "bg-accent-soft text-accent-text border-accent/40",
+  outline: "bg-transparent text-foreground-secondary border-border-strong",
+  success: "bg-success-soft text-success-text border-success-border",
+  warning: "bg-warning-soft text-warning-text border-warning-border",
+  destructive: "bg-danger-soft text-danger-text border-danger-border",
 };
 
 export function Badge({ children, variant = "default", className }: BadgeProps) {
@@ -220,9 +220,9 @@ export function Card({
   return (
     <div
       className={cn(
-        flat ? "bg-transparent" : "bg-white",
-        "rounded-2xl border border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.06)]",
-        hover && "transition-all duration-200 hover:border-[#CBD5E1] hover:shadow-[0_8px_24px_-8px_rgba(15,23,42,0.12)] hover:-translate-y-[2px]",
+        flat ? "" : "bg-surface",
+        "rounded-2xl border border-border shadow-card",
+        hover && "transition duration-200 hover:border-border-strong hover:shadow-elevated",
         className
       )}
     >
@@ -241,12 +241,12 @@ interface PillProps {
 }
 
 const PILL_TONES: Record<PillTone, string> = {
-  slate: "bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]",
-  indigo: "bg-[#EEF2FF] text-[#4338CA] border-[#A5B4FC]",
-  emerald: "bg-[#ECFDF5] text-[#047857] border-[#6EE7B7]",
-  amber: "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]",
-  violet: "bg-[#F5F3FF] text-[#6D28D9] border-[#C4B5FD]",
-  rose: "bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]",
+  slate: "bg-surface-raised text-foreground-secondary border-border",
+  indigo: "bg-accent-soft text-accent-text border-accent/40",
+  emerald: "bg-success-soft text-success-text border-success-border",
+  amber: "bg-warning-soft text-warning-text border-warning-border",
+  violet: "bg-accent-soft text-accent-text border-accent/35",
+  rose: "bg-danger-soft text-danger-text border-danger-border",
 };
 
 export function Pill({
@@ -285,14 +285,14 @@ export function SectionTitle({
     <div className="flex items-start justify-between gap-4">
       <div>
         {eyebrow && (
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[#4F46E5]">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-accent-text">
             {eyebrow}
           </p>
         )}
-        <h2 className="text-xl font-bold text-[#0F172A] tracking-tight mt-0.5">
+        <h2 className="text-xl font-bold text-foreground-primary tracking-tight mt-0.5">
           {title}
         </h2>
-        {subtitle && <p className="text-sm text-[#64748B] mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-sm text-foreground-muted mt-0.5">{subtitle}</p>}
       </div>
       {action && <div className="flex-shrink-0">{action}</div>}
     </div>
@@ -318,34 +318,34 @@ export function TextInput({
   return (
     <div className="space-y-1">
       {label && (
-        <label className="text-xs font-semibold text-[#334155]">{label}</label>
+        <label className="text-xs font-semibold text-foreground-secondary">{label}</label>
       )}
       <div className="relative">
         {left && (
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8] text-sm">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted text-sm">
             {left}
           </span>
         )}
         <input
           className={cn(
-            "w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all",
-            "focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5]",
+            "w-full rounded-xl border bg-surface-sunken px-3 py-2.5 text-sm text-foreground-primary placeholder:text-foreground-muted transition-all",
+            "focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent",
             left ? "pl-9" : "",
             right ? "pr-9" : "",
             error
-              ? "border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/25"
-              : "border-[#E2E8F0]",
+              ? "border-danger focus:border-danger focus:ring-danger/25"
+              : "border-border",
             className
           )}
           {...props}
         />
         {right && (
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] text-sm">
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground-muted text-sm">
             {right}
           </span>
         )}
       </div>
-      {error && <p className="text-xs text-[#EF4444]">{error}</p>}
+      {error && <p className="text-xs text-danger-text">{error}</p>}
     </div>
   );
 }
@@ -363,12 +363,12 @@ export function TextArea({
   return (
     <div className="space-y-1">
       {label && (
-        <label className="text-xs font-semibold text-[#334155]">{label}</label>
+        <label className="text-xs font-semibold text-foreground-secondary">{label}</label>
       )}
       <textarea
         className={cn(
-          "w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all resize-none",
-          "focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5]",
+          "w-full rounded-xl border border-border bg-surface-sunken px-3 py-2.5 text-sm text-foreground-primary placeholder:text-foreground-muted transition-all resize-none",
+          "focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent",
           className
         )}
         {...props}
@@ -395,13 +395,13 @@ export function Select({
   return (
     <div className="space-y-1">
       {label && (
-        <label className="text-xs font-semibold text-[#334155]">{label}</label>
+        <label className="text-xs font-semibold text-foreground-secondary">{label}</label>
       )}
       <div className="relative">
         <select
           className={cn(
-            "w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] transition-all appearance-none",
-            "focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5]",
+            "w-full rounded-xl border border-border bg-surface-sunken px-3 py-2.5 text-sm text-foreground-primary transition-all appearance-none",
+            "focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent",
             className
           )}
           {...props}
@@ -413,7 +413,7 @@ export function Select({
             </option>
           ))}
         </select>
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8]">
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-foreground-muted">
           {right ?? (
             <svg
               width="12"
@@ -470,8 +470,8 @@ export function Toggle({
         className={cn(
           "relative mt-0.5 shrink-0 inline-flex h-6 w-10 items-center rounded-full border transition-colors duration-150",
           checked
-            ? "bg-[#4F46E5] border-[#4F46E5] shadow-sm shadow-[#4F46E5]/20"
-            : "bg-white border-[#CBD5E1]"
+            ? "bg-accent border-accent shadow-sm shadow-[#4F46E5]/20"
+            : "bg-surface-raised border-border-strong"
         )}
       >
         <span
@@ -484,10 +484,10 @@ export function Toggle({
       {(label || description) && (
         <div className="space-y-0.5">
           {label && (
-            <span className="text-sm font-semibold text-[#0F172A]">{label}</span>
+            <span className="text-sm font-semibold text-foreground-primary">{label}</span>
           )}
           {description && (
-            <span className="text-xs text-[#64748B]">{description}</span>
+            <span className="text-xs text-foreground-muted">{description}</span>
           )}
         </div>
       )}
@@ -511,7 +511,7 @@ export function TabBar({
   return (
     <div
       className={cn(
-        "inline-flex rounded-xl border border-[#E2E8F0] bg-white p-1 shadow-sm",
+        "inline-flex rounded-xl border border-border bg-surface-sunken p-1 shadow-inset",
         className
       )}
     >
@@ -523,15 +523,15 @@ export function TabBar({
           className={cn(
             "relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all",
             value === item.value
-              ? "text-[#4F46E5] bg-white shadow-sm"
-              : "text-[#64748B] hover:text-[#0F172A]",
+              ? "text-foreground-primary bg-surface-raised shadow-card"
+              : "text-foreground-muted hover:text-foreground-primary",
             item.icon && "gap-1.5"
           )}
         >
           {item.icon}
           {item.label}
           {value === item.value && (
-            <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#4F46E5] rounded-full" />
+            <span className="absolute inset-x-0 bottom-0 h-[2px] bg-accent rounded-full" />
           )}
         </button>
       ))}

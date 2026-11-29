@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -86,6 +86,9 @@ export function OnboardingModal() {
   const [flexible, setFlexible] = useState(false);
   const [hours, setHours] = useState<StoreHours>({ open: "09:00", close: "20:00" });
   const [name, setName] = useState("");
+  const customRoleId = useId();
+  const displayNameId = useId();
+  const hoursNoteId = useId();
 
   const reset = () => {
     setStep(1);
@@ -118,6 +121,7 @@ export function OnboardingModal() {
     completeOnboarding(answers, {
       hours: retailHoursQuestion && !flexible ? hours : { open: "09:00", close: "flexible" },
       customRole: role === "Other" ? customRole.trim() : undefined,
+      displayName: name,
     });
     reset();
   };
@@ -141,7 +145,7 @@ export function OnboardingModal() {
               key={s}
               className={cn(
                 "h-1.5 flex-1 rounded-full transition-colors duration-300",
-                s < step ? "bg-[#10B981]" : s === step ? "bg-[#4F46E5]" : "bg-[#E2E8F0]"
+                s < step ? "bg-success" : s === step ? "bg-accent" : "bg-border-strong"
               )}
             />
           ))}
@@ -157,15 +161,15 @@ export function OnboardingModal() {
               transition={{ duration: 0.22 }}
             >
               <div className="flex items-center gap-2 mb-1">
-                <Sparkles className="w-4 h-4 text-[#4F46E5]" />
-                <p className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
+                <Sparkles className="w-4 h-4 text-accent-text" />
+                <p className="text-xs font-bold uppercase tracking-wider text-accent-text">
                   Welcome to BizConnect
                 </p>
               </div>
-              <h2 className="text-2xl font-bold text-[#0F172A] tracking-tight mb-1">
+              <h2 className="text-2xl font-bold text-foreground-primary tracking-tight mb-1">
                 What brings you to BizConnect?
               </h2>
-              <p className="text-sm text-[#64748B] mb-6">
+              <p className="text-sm text-foreground-muted mb-6">
                 We&apos;ll tailor your dashboard, tools and feed to your role.
               </p>
 
@@ -180,26 +184,26 @@ export function OnboardingModal() {
                       className={cn(
                         "text-left p-4 rounded-2xl border-2 transition-all duration-200",
                         selected
-                          ? "border-[#4F46E5] bg-[#EEF2FF] shadow-sm"
-                          : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:shadow-sm"
+                          ? "border-accent bg-accent-soft shadow-sm"
+                          : "border-border bg-surface hover:border-border-strong hover:shadow-sm"
                       )}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <div className="w-10 h-10 rounded-xl overflow-hidden border border-[#E2E8F0]">
+                        <div className="w-10 h-10 rounded-xl overflow-hidden border border-border">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={r.avatar} alt="" className="w-full h-full object-cover" loading="lazy" />
                         </div>
                         {selected && (
-                          <span className="w-5 h-5 rounded-full bg-[#4F46E5] flex items-center justify-center">
+                          <span className="w-5 h-5 rounded-full bg-accent flex items-center justify-center">
                             <Check className="w-3 h-3 text-white" />
                           </span>
                         )}
                       </div>
-                      <p className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
-                        <Icon className="w-3.5 h-3.5 text-[#4F46E5]" />
+                      <p className="text-sm font-bold text-foreground-primary flex items-center gap-1.5">
+                        <Icon className="w-3.5 h-3.5 text-accent-text" />
                         {r.label}
                       </p>
-                      <p className="text-xs text-[#64748B] mt-0.5">{r.description}</p>
+                      <p className="text-xs text-foreground-muted mt-0.5">{r.description}</p>
                     </button>
                   );
                 })}
@@ -207,8 +211,14 @@ export function OnboardingModal() {
 
               {role === "Other" && (
                 <div className="mt-4">
-                  <p className="text-xs font-semibold text-[#475569] mb-1.5">Describe your role</p>
+                  <label
+                    htmlFor={customRoleId}
+                    className="mb-1.5 block text-xs font-semibold text-foreground-secondary"
+                  >
+                    Describe your role
+                  </label>
                   <TextInput
+                    id={customRoleId}
                     value={customRole}
                     onChange={(e) => setCustomRole(e.target.value)}
                     placeholder="e.g. Marketing agency, freelancer…"
@@ -226,22 +236,22 @@ export function OnboardingModal() {
               exit={{ opacity: 0, x: -24 }}
               transition={{ duration: 0.22 }}
             >
-              <p className="text-xs font-bold uppercase tracking-wider text-[#4F46E5] mb-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-text mb-1">
                 {role === "Other" && customRole ? customRole : role}
               </p>
-              <h2 className="text-2xl font-bold text-[#0F172A] tracking-tight mb-6">
+              <h2 className="text-2xl font-bold text-foreground-primary tracking-tight mb-6">
                 {branchQuestion || retailHoursQuestion ? "A couple of quick questions" : "You're all set to roam"}
               </h2>
 
               {!branchQuestion && !retailHoursQuestion ? (
-                <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 text-sm text-[#64748B]">
+                <div className="rounded-2xl border border-border bg-surface-raised p-6 text-sm text-foreground-muted">
                   No extra questions needed — skip ahead and explore the platform.
                 </div>
               ) : (
                 <div className="space-y-6">
                   {branchQuestion && (
                     <div>
-                      <p className="text-sm font-bold text-[#0F172A] mb-3">{branchQuestion.label}</p>
+                      <p className="text-sm font-bold text-foreground-primary mb-3">{branchQuestion.label}</p>
                       <div className="flex flex-wrap gap-2">
                         {branchQuestion.options.map((opt) => (
                           <button
@@ -250,8 +260,8 @@ export function OnboardingModal() {
                             className={cn(
                               "px-4 py-2 rounded-xl border text-sm font-semibold transition-all",
                               branch1 === opt
-                                ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4338CA]"
-                                : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]"
+                                ? "border-accent bg-accent-soft text-accent-text"
+                                : "border-border bg-surface text-foreground-secondary hover:border-border-strong"
                             )}
                           >
                             {opt}
@@ -263,42 +273,54 @@ export function OnboardingModal() {
 
                   {retailHoursQuestion && (
                     <div>
-                      <p className="text-sm font-bold text-[#0F172A] mb-3 flex items-center gap-1.5">
-                        <Clock className="w-4 h-4 text-[#4F46E5]" />
-                        Store operating hours (powers your 24/7 bot)
+                      <p className="text-sm font-bold text-foreground-primary mb-2 flex items-center gap-1.5">
+                        <Clock className="w-4 h-4 text-accent-text" />
+                        Store operating hours
+                      </p>
+                      <p
+                        id={hoursNoteId}
+                        className="mb-3 text-xs leading-relaxed text-foreground-muted"
+                      >
+                        Saved in this browser as local workspace profile settings.
+                        They do not schedule an autonomous or external responder.
                       </p>
                       {flexible ? (
-                        <div className="rounded-xl border border-emerald-200 bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#047857] flex items-center justify-between">
+                        <div className="rounded-xl border border-success-border bg-success-soft px-4 py-3 text-sm font-semibold text-success-text flex items-center justify-between">
                           Other / Flexible hours
                           <button
                             onClick={() => setFlexible(false)}
-                            className="text-xs font-bold text-[#4F46E5] hover:underline"
+                            className="text-xs font-bold text-accent-text hover:underline"
                           >
                             Set times
                           </button>
                         </div>
                       ) : (
                         <>
-                          <div className="flex items-center gap-2">
+                          <div
+                            className="flex items-center gap-2"
+                            role="group"
+                            aria-label="Store operating hours"
+                            aria-describedby={hoursNoteId}
+                          >
                             <input
                               type="time"
                               value={hours.open}
                               onChange={(e) => setHours((h) => ({ ...h, open: e.target.value }))}
-                              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5]"
+                              className="rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-foreground-primary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
                               aria-label="Opening time"
                             />
-                            <span className="text-sm text-[#94A3B8]">–</span>
+                            <span className="text-sm text-foreground-muted">–</span>
                             <input
                               type="time"
                               value={hours.close}
                               onChange={(e) => setHours((h) => ({ ...h, close: e.target.value }))}
-                              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5]"
+                              className="rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-foreground-primary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
                               aria-label="Closing time"
                             />
                           </div>
                           <button
                             onClick={() => setFlexible(true)}
-                            className="mt-2 text-xs font-bold text-[#64748B] hover:text-[#4F46E5] transition-colors"
+                            className="mt-2 text-xs font-bold text-foreground-muted hover:text-accent-text transition-colors"
                           >
                             Other / Flexible hours
                           </button>
@@ -319,23 +341,31 @@ export function OnboardingModal() {
               exit={{ opacity: 0, x: -24 }}
               transition={{ duration: 0.22 }}
             >
-              <h2 className="text-2xl font-bold text-[#0F172A] tracking-tight mb-1">
+              <h2 className="text-2xl font-bold text-foreground-primary tracking-tight mb-1">
                 Finish your profile
               </h2>
-              <p className="text-sm text-[#64748B] mb-6">
+              <p className="text-sm text-foreground-muted mb-6">
                 Your dashboard is being customized for{" "}
-                <span className="font-bold text-[#4F46E5]">
+                <span className="font-bold text-accent-text">
                   {role === "Other" && customRole ? customRole : role}
                 </span>
                 .
               </p>
 
-              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 space-y-3 mb-6">
+              <div className="rounded-2xl border border-border bg-surface-raised p-5 space-y-3 mb-6">
                 <div>
-                  <p className="text-xs font-semibold text-[#475569] mb-1.5">Display name</p>
+                  <label
+                    htmlFor={displayNameId}
+                    className="mb-1.5 block text-xs font-semibold text-foreground-secondary"
+                  >
+                    Display name <span className="font-normal text-foreground-muted">(optional)</span>
+                  </label>
                   <TextInput
+                    id={displayNameId}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    maxLength={60}
+                    autoComplete="name"
                     placeholder="e.g. Alex Retail"
                   />
                 </div>
@@ -343,8 +373,8 @@ export function OnboardingModal() {
                   {[
                     retailHoursQuestion &&
                       (flexible
-                        ? "Offline Store Agent on 24/7 flexible mode"
-                        : `Offline Store Agent scheduled around ${formatHours(hours)}`),
+                        ? "Local workspace profile: flexible hours"
+                        : `Local workspace profile hours: ${formatHours(hours)}`),
                     role === "Small Business / Retail" &&
                       `Marketplace tuned for ${branch1 ?? "your store type"}`,
                     role === "App Developer" && `${branch1 ?? "Builder"} workspace unlocked`,
@@ -354,8 +384,8 @@ export function OnboardingModal() {
                   ]
                     .filter(Boolean)
                     .map((line, i) => (
-                      <li key={i} className="flex items-start gap-2 text-sm text-[#475569]">
-                        <BadgeCheck className="w-4 h-4 text-[#10B981] mt-0.5 shrink-0" />
+                      <li key={i} className="flex items-start gap-2 text-sm text-foreground-secondary">
+                        <BadgeCheck className="w-4 h-4 text-success-text mt-0.5 shrink-0" />
                         {line}
                       </li>
                     ))}

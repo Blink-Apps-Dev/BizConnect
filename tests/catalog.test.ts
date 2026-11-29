@@ -49,6 +49,7 @@ import {
 import {
   CREATE_PRODUCT_RPC_ARGS,
   UPDATE_PRODUCT_RPC_ARGS,
+  asCatalogStore,
 } from "../src/lib/catalog/client-adapter";
 import {
   updateBusinessProfile,
@@ -59,7 +60,7 @@ import {
   handleBusinessProfile,
   type BusinessEndpointDeps,
 } from "../src/lib/businesses/endpoints";
-import { UPDATE_BUSINESS_PROFILE_ARGS } from "../src/lib/businesses/client-adapter";
+import { UPDATE_BUSINESS_PROFILE_ARGS, asBusinessStore } from "../src/lib/businesses/client-adapter";
 import {
   UPDATE_BUSINESS_PROFILE_FIELDS,
   validateBusinessProfileInput,
@@ -1159,6 +1160,48 @@ describe("M10.2C.2 PATCH business profile endpoint", () => {
     );
     assert.equal(response.status, 403);
     assert.equal(store.updateCalls.length, 0);
+  });
+});
+
+describe("catalogue and business client-adapter completeness", () => {
+  function pagedClient(table: string, count: number, ranges: string[]) {
+    return {
+      from(name: string) {
+        assert.equal(name, table);
+        const query = {
+          select() { return query; },
+          eq() { return query; },
+          order() { return query; },
+          range(from: number, to: number) {
+            ranges.push(`${from}-${to}`);
+            const data = Array.from(
+              { length: Math.max(0, Math.min(to - from + 1, count - from)) },
+              (_, index) => ({ id: `${table}-${from + index}` }),
+            );
+            return Promise.resolve({ data, error: null, count });
+          },
+        };
+        return query;
+      },
+    };
+  }
+
+  it("reads beyond the provider default instead of silently truncating products", async () => {
+    const ranges: string[] = [];
+    const store = asCatalogStore(pagedClient("business_products", 201, ranges) as never);
+    const result = await store.list(BIZ);
+    assert.equal(result.error, null);
+    assert.equal((result.data as unknown[]).length, 201);
+    assert.deepEqual(ranges, ["0-199", "200-399"]);
+  });
+
+  it("reads every owned membership so plan usage is not understated", async () => {
+    const ranges: string[] = [];
+    const store = asBusinessStore(pagedClient("business_memberships", 201, ranges) as never);
+    const result = await store.listOwned("user-1");
+    assert.equal(result.error, null);
+    assert.equal((result.data as unknown[]).length, 201);
+    assert.deepEqual(ranges, ["0-199", "200-399"]);
   });
 });
 

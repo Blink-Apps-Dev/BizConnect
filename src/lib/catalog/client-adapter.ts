@@ -48,12 +48,25 @@ export const UPDATE_PRODUCT_RPC_ARGS = [
 export function asCatalogStore(client: SupabaseClient): CatalogStore {
   return {
     async list(businessId) {
-      const { data, error } = await client
-        .from("business_products")
-        .select(PRODUCT_COLUMNS)
-        .eq("business_id", businessId)
-        .order("created_at", { ascending: false });
-      return { data: data ?? null, error };
+      const products: unknown[] = [];
+      const pageSize = 200;
+      let offset = 0;
+      for (;;) {
+        const { data, error, count } = await client
+          .from("business_products")
+          .select(PRODUCT_COLUMNS, { count: "exact" })
+          .eq("business_id", businessId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) return { data: null, error };
+        const page = data ?? [];
+        products.push(...page);
+        offset += page.length;
+        if (page.length < pageSize) break;
+        if (typeof count === "number" && offset >= count) break;
+      }
+      return { data: products, error: null };
     },
 
     async create(businessId, input) {

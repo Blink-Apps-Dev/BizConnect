@@ -9,12 +9,19 @@
  * absent, which is also why a public submission is not a table insert: it is one
  * narrow function that writes the enquiry and nothing else.
  *
- * The read limits bound one page of work for the demo; they are not quotas.
+ * Enquiries use exact-count pages. Related history is read to exhaustion for only
+ * the enquiries on the requested page, so a fixed provider page cannot become an
+ * unlabelled complete-history claim.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EnquiryStore } from "./service";
-import type { EnquirySubmission, PipelineStatus } from "./validation";
+import {
+  PIPELINE_STATUSES,
+  type EnquiryListOptions,
+  type EnquirySubmission,
+  type PipelineStatus,
+} from "./validation";
 
 /**
  * `customer` and `item` follow the two many-to-one foreign keys on enquiries,
@@ -62,9 +69,33 @@ export const ENQUIRY_ACTIVITY_COLUMNS = [
   "created_at",
 ].join(", ");
 
-export const ENQUIRY_PAGE_SIZE = 200;
-export const ENQUIRY_MESSAGE_PAGE_SIZE = 500;
-export const ENQUIRY_ACTIVITY_PAGE_SIZE = 80;
+export const ENQUIRY_READ_BATCH_SIZE = 200;
+export const ENQUIRY_MESSAGE_READ_BATCH_SIZE = 500;
+export const ENQUIRY_ACTIVITY_READ_BATCH_SIZE = 500;
+
+interface ProviderPage<T> {
+  data: T[] | null;
+  error: unknown;
+  count?: number | null;
+}
+
+async function readAllPages<T>(
+  batchSize: number,
+  readPage: (offset: number, limit: number) => Promise<ProviderPage<T>>,
+): Promise<{ data: T[] | null; error: unknown }> {
+  const rows: T[] = [];
+  let offset = 0;
+  for (;;) {
+    const result = await readPage(offset, batchSize);
+    if (result.error) return { data: null, error: result.error };
+    const page = result.data ?? [];
+    rows.push(...page);
+    offset += page.length;
+    if (page.length < batchSize) break;
+    if (typeof result.count === "number" && offset >= result.count) break;
+  }
+  return { data: rows, error: null };
+}
 
 /** The only parameters the public submission function accepts. */
 export const SUBMIT_ENQUIRY_RPC_ARGS = [
@@ -80,44 +111,84 @@ export const SUBMIT_ENQUIRY_RPC_ARGS = [
 
 export function asEnquiryStore(client: SupabaseClient): EnquiryStore {
   return {
-    async listEnquiries(businessId) {
-      const { data, error } = await client
+    async listEnquiries(businessId, options: EnquiryListOptions) {
+      let query = client
         .from("enquiries")
-        .select(ENQUIRY_COLUMNS)
-        .eq("business_id", businessId)
+        .select(ENQUIRY_COLUMNS, { count: "exact" })
+        .eq("business_id", businessId);
+      if (options.status) query = query.eq("status", options.status);
+      const offset = (options.page - 1) * options.pageSize;
+      const { data, error, count } = await query
         .order("created_at", { ascending: false })
-        .limit(ENQUIRY_PAGE_SIZE);
-      return { data: data ?? null, error };
+        .order("id", { ascending: false })
+        .range(offset, offset + options.pageSize - 1);
+      return { data: data ?? null, error, count };
     },
 
-    async listMessages(businessId) {
-      const { data, error } = await client
-        .from("enquiry_messages")
-        .select(ENQUIRY_MESSAGE_COLUMNS)
-        .eq("business_id", businessId)
-        .order("created_at", { ascending: true })
-        .limit(ENQUIRY_MESSAGE_PAGE_SIZE);
-      return { data: data ?? null, error };
+    async listStatusCounts(businessId) {
+      const results = await Promise.all(
+        PIPELINE_STATUSES.map(async (status) => {
+          const { count, error } = await client
+            .from("enquiries")
+            .select("id", { count: "exact", head: true })
+            .eq("business_id", businessId)
+            .eq("status", status);
+          return { status, count, error };
+        }),
+      );
+      const failed = results.find((result) => result.error)?.error;
+      if (failed) return { data: null, error: failed };
+      if (results.some((result) => !Number.isSafeInteger(result.count))) {
+        return { data: null, error: null };
+      }
+      return {
+        data: Object.fromEntries(
+          results.map((result) => [result.status, result.count]),
+        ),
+        error: null,
+      };
     },
 
-    async listLeads(businessId) {
-      const { data, error } = await client
-        .from("leads")
-        .select(ENQUIRY_LEAD_COLUMNS)
-        .eq("business_id", businessId)
-        .order("updated_at", { ascending: false })
-        .limit(ENQUIRY_PAGE_SIZE);
-      return { data: data ?? null, error };
+    async listMessages(businessId, enquiryIds) {
+      if (enquiryIds.length === 0) return { data: [], error: null };
+      return readAllPages(ENQUIRY_MESSAGE_READ_BATCH_SIZE, async (offset, limit) =>
+        client
+          .from("enquiry_messages")
+          .select(ENQUIRY_MESSAGE_COLUMNS, { count: "exact" })
+          .eq("business_id", businessId)
+          .in("enquiry_id", [...enquiryIds])
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + limit - 1),
+      );
     },
 
-    async listActivity(businessId) {
-      const { data, error } = await client
-        .from("enquiry_activity")
-        .select(ENQUIRY_ACTIVITY_COLUMNS)
-        .eq("business_id", businessId)
-        .order("created_at", { ascending: false })
-        .limit(ENQUIRY_ACTIVITY_PAGE_SIZE);
-      return { data: data ?? null, error };
+    async listLeads(businessId, enquiryIds) {
+      if (enquiryIds.length === 0) return { data: [], error: null };
+      return readAllPages(ENQUIRY_READ_BATCH_SIZE, async (offset, limit) =>
+        client
+          .from("leads")
+          .select(ENQUIRY_LEAD_COLUMNS, { count: "exact" })
+          .eq("business_id", businessId)
+          .in("enquiry_id", [...enquiryIds])
+          .order("updated_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + limit - 1),
+      );
+    },
+
+    async listActivity(businessId, enquiryIds) {
+      if (enquiryIds.length === 0) return { data: [], error: null };
+      return readAllPages(ENQUIRY_ACTIVITY_READ_BATCH_SIZE, async (offset, limit) =>
+        client
+          .from("enquiry_activity")
+          .select(ENQUIRY_ACTIVITY_COLUMNS, { count: "exact" })
+          .eq("business_id", businessId)
+          .in("subject_id", [...enquiryIds])
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + limit - 1),
+      );
     },
 
     async reply(enquiryId, body) {

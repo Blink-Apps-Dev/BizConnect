@@ -809,9 +809,9 @@ describe("M10.3 hub screens", () => {
     assert.match(dialog, /labelId=\{titleId\}/);
     assert.match(dialog, /headingRef\.current\?\.focus\(\)/);
     assert.match(dialog, /tabIndex=\{-1\}/);
-    assert.match(modal, /role=\{labelId \? "dialog" : undefined\}/);
-    assert.match(modal, /aria-modal=\{labelId \? true : undefined\}/);
-    assert.match(modal, /if \(e\.key === "Escape"\) onClose\(\)/);
+    assert.match(modal, /role="dialog"/);
+    assert.match(modal, /aria-modal="true"/);
+    assert.match(modal, /if \(e\.key === "Escape"\) \{[\s\S]*?close\(\);/);
     const view = readSource(VIEW);
     assert.match(view, /role="group"/);
     assert.match(view, /aria-label="Filter platforms"/);

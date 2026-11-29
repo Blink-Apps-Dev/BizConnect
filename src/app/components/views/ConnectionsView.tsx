@@ -63,16 +63,16 @@ function OverviewStrip({ stats }: { stats: StatTile[] }) {
       {stats.map((stat) => (
         <div
           key={stat.key}
-          className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5"
+          className="rounded-xl border border-border bg-surface px-3 py-2.5"
         >
-          <dt className="text-[11px] font-semibold text-slate-500 truncate">
+          <dt className="text-[11px] font-semibold text-foreground-muted truncate">
             {stat.label}
           </dt>
           <dd className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
             <span className={cn("text-xl font-bold tabular-nums", stat.tone)}>
               {stat.value}
             </span>
-            <span className="text-[10px] text-slate-400 truncate">{stat.hint}</span>
+            <span className="text-[10px] text-foreground-muted truncate">{stat.hint}</span>
           </dd>
         </div>
       ))}
@@ -110,12 +110,12 @@ function FilterRow({
             className={cn(
               "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors",
               active
-                ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
-                : "border-[#E2E8F0] bg-white text-slate-600 hover:border-[#CBD5E1]"
+                ? "border-accent bg-accent-soft text-accent-text"
+                : "border-border bg-surface text-foreground-secondary hover:border-border-strong"
             )}
           >
             {item.label}
-            <span className={cn("ml-1 tabular-nums", active ? "text-[#4F46E5]" : "text-slate-400")}>
+            <span className={cn("ml-1 tabular-nums", active ? "text-accent-text" : "text-foreground-muted")}>
               {counts[item.id]}
             </span>
           </button>
@@ -146,14 +146,14 @@ function ExplainerCard() {
   return (
     <Card className="p-5 space-y-4">
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-          <Plug size={17} className="text-[#4F46E5]" />
+        <div className="w-9 h-9 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+          <Plug size={17} className="text-accent-text" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-sm font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h2 className="text-sm font-bold text-foreground-primary font-display">
             What connecting an account would enable
           </h2>
-          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+          <p className="text-xs text-foreground-secondary mt-1 leading-relaxed">
             A connection is permission you grant once, from the platform&apos;s own
             sign-in page. It lets BizConnect read and record what that permission
             covers — nothing more.
@@ -163,8 +163,8 @@ function ExplainerCard() {
 
       <ul className="space-y-1.5">
         {ENABLEMENT_POINTS.map((point) => (
-          <li key={point} className="text-[11px] leading-relaxed text-slate-600 flex gap-1.5">
-            <span className="text-[#4F46E5] shrink-0" aria-hidden="true">
+          <li key={point} className="text-[11px] leading-relaxed text-foreground-secondary flex gap-1.5">
+            <span className="text-accent-text shrink-0" aria-hidden="true">
               •
             </span>
             <span className="min-w-0">{point}</span>
@@ -172,15 +172,15 @@ function ExplainerCard() {
         ))}
       </ul>
 
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="rounded-xl border border-border bg-surface-raised p-3">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground-muted">
           <ShieldCheck size={12} className="shrink-0" />
           What BizConnect will not do
         </p>
         <ul className="mt-1.5 space-y-1">
           {WHAT_BIZCONNECT_WILL_NOT_DO.map((line) => (
-            <li key={line} className="text-[11px] leading-relaxed text-slate-600 flex gap-1.5">
-              <span className="text-slate-300 shrink-0" aria-hidden="true">
+            <li key={line} className="text-[11px] leading-relaxed text-foreground-secondary flex gap-1.5">
+              <span className="text-border-strong shrink-0" aria-hidden="true">
                 —
               </span>
               <span className="min-w-0">{line}</span>
@@ -196,20 +196,20 @@ function EmptyConnections() {
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-[#F1F5F9] flex items-center justify-center shrink-0">
-          <Link2 size={18} className="text-slate-400" />
+        <div className="w-10 h-10 rounded-xl bg-surface-raised flex items-center justify-center shrink-0">
+          <Link2 size={18} className="text-foreground-muted" />
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <h2 className="text-base font-bold text-foreground-primary font-display">
               Nothing is connected yet
             </h2>
             <Badge variant="outline">0 of {SOCIAL_PROVIDERS.length}</Badge>
           </div>
-          <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+          <p className="text-sm text-foreground-secondary mt-1.5 leading-relaxed">
             {CONNECTIONS_UNAVAILABLE_MESSAGE}
           </p>
-          <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+          <p className="text-xs text-foreground-secondary mt-2 leading-relaxed">
             The platforms below are listed with what each one offers, what BizConnect
             still has to build and what changes for you once an account is really
             linked. Open any card to see the gap in full.
@@ -223,8 +223,8 @@ function EmptyConnections() {
 function FilterEmpty({ onReset }: { onReset: () => void }) {
   return (
     <Card className="p-5">
-      <p className="text-sm font-semibold text-[#0F172A]">No platform matches this filter</p>
-      <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+      <p className="text-sm font-semibold text-foreground-primary">No platform matches this filter</p>
+      <p className="text-xs text-foreground-secondary mt-1 leading-relaxed">
         Nothing here is hidden — this build simply has no connected accounts to show
         under “Connected”.
       </p>
@@ -267,28 +267,28 @@ export function ConnectionsView() {
       label: "Connected",
       value: summary.connected,
       hint: "authorised accounts",
-      tone: summary.connected > 0 ? "text-[#059669]" : "text-slate-400",
+      tone: summary.connected > 0 ? "text-success-text" : "text-foreground-muted",
     },
     {
       key: "not-connected",
       label: "Not connected",
       value: summary.notConnected,
       hint: "nothing linked",
-      tone: "text-[#0F172A]",
+      tone: "text-foreground-primary",
     },
     {
       key: "beta",
       label: SOCIAL_STAGE_LABELS.beta,
       value: stageCounts.beta,
       hint: "connectors in work",
-      tone: "text-[#6D28D9]",
+      tone: "text-accent-text",
     },
     {
       key: "coming-soon",
       label: SOCIAL_STAGE_LABELS["coming-soon"],
       value: stageCounts["coming-soon"],
       hint: "not started",
-      tone: "text-slate-400",
+      tone: "text-foreground-muted",
     },
   ];
 
@@ -304,38 +304,38 @@ export function ConnectionsView() {
       {/* Title */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[#4F46E5]">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-accent-text">
             Integrations
           </p>
           <div className="flex flex-wrap items-center gap-2 mt-0.5">
-            <h1 className="text-xl font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <h1 className="text-xl font-bold text-foreground-primary font-display">
               Social Connections
             </h1>
             <Badge variant="warning">Beta</Badge>
           </div>
-          <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+          <p className="text-sm text-foreground-secondary mt-1.5 leading-relaxed">
             One place to see every platform a business can talk to BizConnect from —
             which are connected, which are in work, and what each one would allow.
           </p>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-foreground-muted">
             {summary.total} platforms listed
           </p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-foreground-muted">
             {summary.connected} connected · {summary.beta} in beta
           </p>
         </div>
       </div>
 
       {/* The honest headline of this screen */}
-      <div className="rounded-xl border border-[#FCD34D] bg-[#FFFBEB] p-3 sm:p-4 flex items-start gap-3">
-        <TriangleAlert size={16} className="text-[#B45309] mt-0.5 shrink-0" />
+      <div className="rounded-xl border border-warning-border bg-warning-soft p-3 sm:p-4 flex items-start gap-3">
+        <TriangleAlert size={16} className="text-warning-text mt-0.5 shrink-0" />
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[#B45309]">
+          <p className="text-xs font-semibold text-warning-text">
             No external account is connected in this build
           </p>
-          <p className="text-[11px] leading-relaxed text-slate-700 mt-1">
+          <p className="text-[11px] leading-relaxed text-foreground-secondary mt-1">
             BizConnect has no approved OAuth app, no provider credentials and no
             server-side place to keep a token yet. Nothing on this page publishes,
             reads or reports on a real account, and nothing here asks for a password.
@@ -362,11 +362,11 @@ export function ConnectionsView() {
       <ExplainerCard />
 
       <Card className="p-4">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground-muted">
           <Info size={12} className="shrink-0" />
           Kept separate on purpose
         </p>
-        <p className="text-[11px] leading-relaxed text-slate-600 mt-1.5">
+        <p className="text-[11px] leading-relaxed text-foreground-secondary mt-1.5">
           A platform connection is an outside account. It is not the same as BizConnect
           Community, the Chat between people on BizConnect, the Business Inbox that
           records enquiries internally, or the AI assistant that drafts replies — none of

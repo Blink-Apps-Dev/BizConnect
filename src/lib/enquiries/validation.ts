@@ -59,6 +59,51 @@ export const ENQUIRY_BODY_LIMIT_BYTES = 8_192;
 export const REPLY_BODY_LIMIT_BYTES = 8_192;
 export const STATUS_BODY_LIMIT_BYTES = 512;
 
+export const DEFAULT_ENQUIRY_PAGE_SIZE = 50;
+export const MAX_ENQUIRY_PAGE_SIZE = 100;
+
+export interface EnquiryListOptions {
+  page: number;
+  pageSize: number;
+  status: PipelineStatus | null;
+}
+
+export type EnquiryListQueryResult =
+  | { ok: true; value: EnquiryListOptions }
+  | { ok: false; message: string };
+
+function positiveInteger(value: string | null, fallback: number): number | null {
+  if (value === null) return fallback;
+  if (!/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+/** Parses the public list controls without letting an offset overflow. */
+export function parseEnquiryListQuery(search: string): EnquiryListQueryResult {
+  const query = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const page = positiveInteger(query.get("page"), 1);
+  const pageSize = positiveInteger(query.get("pageSize"), DEFAULT_ENQUIRY_PAGE_SIZE);
+  if (page === null || pageSize === null || pageSize > MAX_ENQUIRY_PAGE_SIZE) {
+    return {
+      ok: false,
+      message: `Use a positive page number and a pageSize between 1 and ${MAX_ENQUIRY_PAGE_SIZE}.`,
+    };
+  }
+  if (!Number.isSafeInteger((page - 1) * pageSize)) {
+    return { ok: false, message: "That page number is too large." };
+  }
+
+  const statusValue = query.get("status");
+  if (statusValue === null || statusValue === "" || statusValue === "all") {
+    return { ok: true, value: { page, pageSize, status: null } };
+  }
+  if (!isPipelineStatus(statusValue)) {
+    return { ok: false, message: "Choose a known enquiry stage." };
+  }
+  return { ok: true, value: { page, pageSize, status: statusValue } };
+}
+
 /** Mirrors `contact_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'`. */
 export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** Mirrors the customer phone CHECK, which allows an empty value. */

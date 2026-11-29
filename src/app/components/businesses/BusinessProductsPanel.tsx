@@ -159,7 +159,7 @@ function ProductForm({
     <form className="space-y-4" onSubmit={handleSubmit} noValidate>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="sm:col-span-2">
-          <label htmlFor={nameId} className="text-xs font-semibold text-[#334155]">
+          <label htmlFor={nameId} className="text-xs font-semibold text-foreground-secondary">
             Item name
           </label>
           <input
@@ -178,11 +178,11 @@ function ProductForm({
             className={cn(
               INPUT_CLASS,
               "mt-1",
-              errors.name ? "border-[#EF4444]" : "border-[#E2E8F0]",
+              errors.name ? "border-danger" : "border-border",
             )}
           />
           <p
-            className={cn("text-[11px] mt-1", errors.name ? "text-[#EF4444]" : "text-slate-500")}
+            className={cn("text-[11px] mt-1", errors.name ? "text-danger-text" : "text-foreground-muted")}
             role={errors.name ? "alert" : undefined}
           >
             {errors.name ?? "The name your customers will see."}
@@ -190,7 +190,7 @@ function ProductForm({
         </div>
 
         <div>
-          <label htmlFor={typeId} className="text-xs font-semibold text-[#334155]">
+          <label htmlFor={typeId} className="text-xs font-semibold text-foreground-secondary">
             Type
           </label>
           <select
@@ -199,7 +199,7 @@ function ProductForm({
             value={itemType}
             onChange={(event) => setItemType(event.target.value as ItemType)}
             disabled={saving}
-            className={cn(INPUT_CLASS, "mt-1 appearance-none border-[#E2E8F0]")}
+            className={cn(INPUT_CLASS, "mt-1 appearance-none border-border")}
           >
             {ITEM_TYPES.map((option) => (
               <option key={option} value={option}>
@@ -207,11 +207,11 @@ function ProductForm({
               </option>
             ))}
           </select>
-          <p className="text-[11px] mt-1 text-slate-500">A physical product or a service.</p>
+          <p className="text-[11px] mt-1 text-foreground-muted">A physical product or a service.</p>
         </div>
 
         <div>
-          <label htmlFor={priceId} className="text-xs font-semibold text-[#334155]">
+          <label htmlFor={priceId} className="text-xs font-semibold text-foreground-secondary">
             Price
           </label>
           <input
@@ -230,11 +230,11 @@ function ProductForm({
             className={cn(
               INPUT_CLASS,
               "mt-1",
-              errors.price ? "border-[#EF4444]" : "border-[#E2E8F0]",
+              errors.price ? "border-danger" : "border-border",
             )}
           />
           <p
-            className={cn("text-[11px] mt-1", errors.price ? "text-[#EF4444]" : "text-slate-500")}
+            className={cn("text-[11px] mt-1", errors.price ? "text-danger-text" : "text-foreground-muted")}
             role={errors.price ? "alert" : undefined}
           >
             {errors.price ?? "Up to two decimal places. Leave blank for free."}
@@ -242,7 +242,7 @@ function ProductForm({
         </div>
 
         <div>
-          <label htmlFor={currencyId} className="text-xs font-semibold text-[#334155]">
+          <label htmlFor={currencyId} className="text-xs font-semibold text-foreground-secondary">
             Currency
           </label>
           <select
@@ -251,7 +251,7 @@ function ProductForm({
             value={currency}
             onChange={(event) => setCurrency(event.target.value)}
             disabled={saving}
-            className={cn(INPUT_CLASS, "mt-1 appearance-none border-[#E2E8F0]")}
+            className={cn(INPUT_CLASS, "mt-1 appearance-none border-border")}
           >
             {currencyOptions.map((option) => (
               <option key={option} value={option}>
@@ -259,18 +259,18 @@ function ProductForm({
               </option>
             ))}
           </select>
-          <p className="text-[11px] mt-1 text-slate-500">
+          <p className="text-[11px] mt-1 text-foreground-muted">
             Stored with the item, so a later price change does not rewrite history.
           </p>
         </div>
 
         <div>
-          <label htmlFor={availableId} className="text-xs font-semibold text-[#334155]">
+          <label htmlFor={availableId} className="text-xs font-semibold text-foreground-secondary">
             Availability
           </label>
           <label
             htmlFor={availableId}
-            className="mt-1 flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A]"
+            className="mt-1 flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-foreground-primary"
           >
             <input
               id={availableId}
@@ -279,15 +279,15 @@ function ProductForm({
               checked={isAvailable}
               onChange={(event) => setIsAvailable(event.target.checked)}
               disabled={saving}
-              className="h-4 w-4 rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]/40"
+              className="h-4 w-4 rounded border-border-strong text-accent-text focus:ring-accent/40"
             />
             Currently available
           </label>
         </div>
 
         <div className="sm:col-span-2">
-          <label htmlFor={descriptionId} className="text-xs font-semibold text-[#334155]">
-            Description <span className="font-normal text-slate-400">(optional)</span>
+          <label htmlFor={descriptionId} className="text-xs font-semibold text-foreground-secondary">
+            Description <span className="font-normal text-foreground-muted">(optional)</span>
           </label>
           <textarea
             id={descriptionId}
@@ -304,20 +304,20 @@ function ProductForm({
             className={cn(
               INPUT_CLASS,
               "mt-1 resize-none",
-              errors.description ? "border-[#EF4444]" : "border-[#E2E8F0]",
+              errors.description ? "border-danger" : "border-border",
             )}
           />
           <div className="mt-1 flex items-start justify-between gap-3">
             <p
               className={cn(
                 "text-[11px]",
-                errors.description ? "text-[#EF4444]" : "text-slate-500",
+                errors.description ? "text-danger-text" : "text-foreground-muted",
               )}
               role={errors.description ? "alert" : undefined}
             >
               {errors.description ?? "What the customer gets."}
             </p>
-            <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+            <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">
               {description.length}/{PRODUCT_DESCRIPTION_MAX_LENGTH}
             </span>
           </div>
@@ -326,7 +326,7 @@ function ProductForm({
 
       <div aria-live="polite">
         {feedback && (
-          <p className="text-xs rounded-lg px-3 py-2 bg-[#FEF2F2] text-[#B91C1C]" role="alert">
+          <p className="text-xs rounded-lg px-3 py-2 bg-danger-soft text-danger-text" role="alert">
             {feedback}
           </p>
         )}
@@ -530,13 +530,13 @@ export function BusinessProductsPanel({ businessId, businessCurrency, role }: Pr
   if (state.status === "loading") {
     return (
       <Card className="p-6" aria-busy="true">
-        <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+        <h2 className="text-base font-bold text-foreground-primary font-display">
           Products &amp; services
         </h2>
-        <p className="text-sm text-slate-500 mt-1">Loading this business&apos;s catalogue…</p>
+        <p className="text-sm text-foreground-muted mt-1">Loading this business&apos;s catalogue…</p>
         <div className="mt-4 space-y-3" aria-hidden="true">
-          <div className="h-16 w-full rounded-xl bg-slate-100 animate-pulse" />
-          <div className="h-16 w-full rounded-xl bg-slate-100 animate-pulse" />
+          <div className="h-16 w-full rounded-xl bg-surface-raised animate-pulse" />
+          <div className="h-16 w-full rounded-xl bg-surface-raised animate-pulse" />
         </div>
       </Card>
     );
@@ -545,10 +545,10 @@ export function BusinessProductsPanel({ businessId, businessCurrency, role }: Pr
   if (state.status === "unavailable") {
     return (
       <Card className="p-6">
-        <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+        <h2 className="text-base font-bold text-foreground-primary font-display">
           Products &amp; services
         </h2>
-        <p className="text-sm text-slate-600 mt-1.5" role="alert">
+        <p className="text-sm text-foreground-secondary mt-1.5" role="alert">
           {failure ?? "This business's products could not be loaded. Please try again."}
         </p>
         <div className="mt-4">
@@ -570,10 +570,10 @@ export function BusinessProductsPanel({ businessId, businessCurrency, role }: Pr
       <Card className="p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <h2 className="text-base font-bold text-foreground-primary font-display">
               Products &amp; services
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-foreground-muted mt-0.5">
               {active.length} active item{active.length === 1 ? "" : "s"}
               {archived.length > 0
                 ? ` · ${archived.length} archived`
@@ -599,7 +599,7 @@ export function BusinessProductsPanel({ businessId, businessCurrency, role }: Pr
 
         {notice && (
           <p
-            className="mt-4 text-xs rounded-lg px-3 py-2 bg-[#ECFDF5] text-[#047857] flex items-center gap-1.5"
+            className="mt-4 text-xs rounded-lg px-3 py-2 bg-success-soft text-success-text flex items-center gap-1.5"
             role="status"
           >
             <Check size={13} />
@@ -608,20 +608,20 @@ export function BusinessProductsPanel({ businessId, businessCurrency, role }: Pr
         )}
 
         {failure && (
-          <p className="mt-4 text-xs rounded-lg px-3 py-2 bg-[#FEF2F2] text-[#B91C1C]" role="alert">
+          <p className="mt-4 text-xs rounded-lg px-3 py-2 bg-danger-soft text-danger-text" role="alert">
             {failure}
           </p>
         )}
 
         {!canManage && (
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-foreground-muted">
             Your role is {role}. Only an owner or admin can add or change items.
           </p>
         )}
 
         {adding && (
-          <div className="mt-5 rounded-xl border border-slate-200 p-4">
-            <h3 className="text-sm font-semibold text-[#0F172A] mb-3">New item</h3>
+          <div className="mt-5 rounded-xl border border-border p-4">
+            <h3 className="text-sm font-semibold text-foreground-primary mb-3">New item</h3>
             <ProductForm
               initial={null}
               defaultCurrency={businessCurrency}
@@ -637,14 +637,14 @@ export function BusinessProductsPanel({ businessId, businessCurrency, role }: Pr
       {products.length === 0 && !adding ? (
         <Card className="p-6">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-              <Package size={18} className="text-[#4F46E5]" />
+            <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+              <Package size={18} className="text-accent-text" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#0F172A]">
+              <h3 className="text-sm font-bold text-foreground-primary">
                 No products or services yet
               </h3>
-              <p className="text-sm text-slate-600 mt-1">
+              <p className="text-sm text-foreground-secondary mt-1">
                 Add the things this business sells. Each item stores its own price and
                 currency, and nothing here is sample data.
               </p>
@@ -682,16 +682,16 @@ export function BusinessProductsPanel({ businessId, businessCurrency, role }: Pr
 
       {archived.length > 0 && (
         <Card className="p-6">
-          <h3 className="text-sm font-bold text-[#0F172A]">Archived</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h3 className="text-sm font-bold text-foreground-primary">Archived</h3>
+          <p className="text-xs text-foreground-muted mt-0.5">
             Archived items stay on record but are not part of the active catalogue.
           </p>
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-border-subtle">
             {archived.map((product) => (
               <li key={product.id} className="py-2.5 flex flex-wrap items-center gap-2">
-                <span className="text-sm text-slate-500 line-through">{product.name}</span>
+                <span className="text-sm text-foreground-muted line-through">{product.name}</span>
                 <Badge variant="outline">Archived</Badge>
-                <span className="text-xs text-slate-400 ml-auto tabular-nums">
+                <span className="text-xs text-foreground-muted ml-auto tabular-nums">
                   {formatMinorUnits(product.priceMinorUnits, product.currency)}
                 </span>
               </li>
@@ -739,7 +739,7 @@ function ProductRow({
   if (editing) {
     return (
       <Card className="p-5">
-        <h3 className="text-sm font-semibold text-[#0F172A] mb-3">Edit {product.name}</h3>
+        <h3 className="text-sm font-semibold text-foreground-primary mb-3">Edit {product.name}</h3>
         <ProductForm
           initial={product}
           defaultCurrency={businessCurrency}
@@ -756,16 +756,16 @@ function ProductRow({
     <Card className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
             {product.itemType === "service" ? (
-              <Wrench size={17} className="text-[#4F46E5]" />
+              <Wrench size={17} className="text-accent-text" />
             ) : (
-              <Package size={17} className="text-[#4F46E5]" />
+              <Package size={17} className="text-accent-text" />
             )}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-[#0F172A] truncate">{product.name}</p>
+              <p className="text-sm font-semibold text-foreground-primary truncate">{product.name}</p>
               <Badge variant="outline">{typeLabel(product.itemType)}</Badge>
               {product.isAvailable ? (
                 <Badge variant="success">Available</Badge>
@@ -773,16 +773,16 @@ function ProductRow({
                 <Badge variant="default">Unavailable</Badge>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-foreground-muted mt-0.5">
               {product.description || "No description."}
             </p>
           </div>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-sm font-semibold text-[#0F172A] tabular-nums">
+          <p className="text-sm font-semibold text-foreground-primary tabular-nums">
             {formatMinorUnits(product.priceMinorUnits, product.currency)}
           </p>
-          <p className="text-[11px] text-slate-400">per item</p>
+          <p className="text-[11px] text-foreground-muted">per item</p>
         </div>
       </div>
 
@@ -794,7 +794,7 @@ function ProductRow({
           </Button>
           {confirmingArchive ? (
             <>
-              <span className="text-xs text-slate-600">Archive this item?</span>
+              <span className="text-xs text-foreground-secondary">Archive this item?</span>
               <Button variant="primary" onClick={onArchive} loading={archiving}>
                 Yes, archive
               </Button>

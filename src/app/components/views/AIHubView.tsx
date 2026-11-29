@@ -1,36 +1,14 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import {
-  Send,
-  Sparkles,
-  Lock,
-  Paperclip,
-  Mic,
-  Copy,
-  Check,
-  Video,
-  FileText,
-  Layers,
-  ChevronDown,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Mic, Paperclip, Send, Sparkles } from "lucide-react";
 import { useApp } from "@/app/context/AppContext";
 import { cn } from "@/lib/utils";
 import { aiQuotaNotice, canUseFeature, type Tier } from "@/lib/billing/plans";
 import { useWorkspace } from "@/lib/workspace/store";
-import { Avatar, Button, Card } from "@/components/ui";
-
-/* ------------------------------------------------------------------ */
-/* Models                                                              */
-/* ------------------------------------------------------------------ */
-
-const MODELS = [
-  { id: "standard", name: "BizConnect Standard", free: true },
-  { id: "glm4", name: "GLM-4 NextBond", free: false },
-  { id: "qwen", name: "Qwen-2.5", free: false },
-  { id: "deepseek", name: "DeepSeek-V3", free: false },
-  { id: "gpt4o", name: "GPT-4o Mini", free: false },
-];
+import { Pill } from "@/components/ui";
+import { LocalVideoPreview } from "@/app/components/ai/LocalVideoPreview";
+import { RealAssistant } from "@/app/components/ai/RealAssistant";
 
 /* ------------------------------------------------------------------ */
 /* Bot response logic                                                  */
@@ -78,249 +56,270 @@ function getAIReply(msg: string, tier: Tier): string {
 /* ------------------------------------------------------------------ */
 
 export function AIHubView() {
-  const { tier, plan, canChangeModel } = useApp();
+  const [mode, setMode] = useState<"shared" | "owner" | "customer" | "template">("shared");
+
+  return (
+    <div className="flex min-h-full h-[calc(100dvh-3.5rem-4.5rem-env(safe-area-inset-bottom))] min-w-0 flex-col bg-canvas pb-1 lg:h-full lg:pb-0">
+      <nav
+        aria-label="AI interfaces"
+        className="flex shrink-0 flex-col gap-2 border-b border-border bg-surface px-3 py-3 sm:px-4"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles size={18} className="text-accent-text" />
+          <div className="min-w-0">
+            <h1 className="text-base font-bold tracking-tight text-foreground-primary">AI surfaces</h1>
+            <p className="text-[11px] text-foreground-muted">
+              Each interface has its own context, provider status and limits.
+            </p>
+          </div>
+        </div>
+        <div
+          role="tablist"
+          aria-label="Choose an AI interface"
+          className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap"
+        >
+          {([
+            { id: "shared", label: "Shared assistant" },
+            { id: "owner", label: "BizConnect Copilot" },
+            { id: "customer", label: "Business AI" },
+            { id: "template", label: "Template preview" },
+          ] as const).map(item => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === item.id}
+              onClick={() => setMode(item.id)}
+              className={cn(
+                "shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
+                mode === item.id
+                  ? "border-accent bg-accent text-white"
+                  : "border-border bg-surface-sunken text-foreground-secondary hover:border-border-strong hover:text-foreground-primary"
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <p aria-live="polite" className="text-[10px] leading-relaxed text-foreground-muted">
+          {mode === "shared"
+            ? "General product help · approved sample knowledge · no workspace context."
+            : mode === "owner"
+              ? "Private owner drafting and advice · no sending, approval or record changes."
+              : mode === "customer"
+                ? "Customer-facing answers from approved sample facts only · private data inaccessible."
+                : "Deterministic local templates · no provider request."}
+        </p>
+      </nav>
+      <div className="min-h-0 flex-1">
+        {mode === "template" ? <TemplateAIHub /> : <RealAssistant key={mode} audience={mode} />}
+      </div>
+    </div>
+  );
+}
+
+const SUGGESTIONS = [
+  "Write a caption for new arrivals",
+  "Suggest hashtags for a fashion sale",
+  "Outline a short video script",
+  "Create a monthly report outline",
+];
+
+function TemplateAIHub() {
+  const { tier, plan } = useApp();
   const { aiDraftsUsedToday, aiDraftsRemaining, consumeAiCredit } = useWorkspace();
   const dailyLimit = plan.limits.aiDraftsPerDay;
   const quotaMessage = aiQuotaNotice(tier);
 
-  const [selectedModel, setSelectedModel] = useState("standard");
-  const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
   const [messages, setMessages] = useState<
     { role: "user" | "ai"; text: string }[]
   >([
     {
       role: "ai",
-      text: "Welcome to BizConnect AI. This is a deterministic template assistant: it can suggest captions, hashtags and content outlines, but it does not generate files, render video, post anywhere or run background jobs. What would you like help with?",
+      text: "This is a deterministic template assistant: it selects local text for captions, hashtags and content outlines. It does not call a model, generate files, render video, post anywhere or run background jobs.",
     },
   ]);
   const [draft, setDraft] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  const activeModel = MODELS.find((m) => m.id === selectedModel);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, isTyping]);
+  }, [messages.length]);
 
-  function send() {
-    if (!draft.trim() || isTyping || aiDraftsRemaining <= 0) return;
-    const userMsg = draft.trim();
+  function send(message?: string) {
+    const userMsg = (message ?? draft).trim();
+    if (!userMsg || aiDraftsRemaining <= 0) return;
+
     // The AI Hub and Inbox drafts consume the same daily plan allowance.
     const credit = consumeAiCredit();
     if (!credit.ok) return;
 
     setDraft("");
-    setMessages((prev) => [...prev, { role: "user", text: userMsg }]);
-    setIsTyping(true);
-    setTimeout(() => {
-      const reply = getAIReply(userMsg, tier);
-      setMessages((prev) => [...prev, { role: "ai", text: reply }]);
-      setIsTyping(false);
-    }, 600 + Math.random() * 800);
+    setMessages(prev => [
+      ...prev,
+      { role: "user", text: userMsg },
+      { role: "ai", text: getAIReply(userMsg, tier) },
+    ]);
   }
 
-  function copyText(text: string, idx: number) {
-    navigator.clipboard.writeText(text).catch(() => {});
-    setCopiedIdx(idx);
-    setTimeout(() => setCopiedIdx(null), 1500);
+  async function copyText(text: string, idx: number) {
+    setCopyError(null);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 1500);
+    } catch {
+      setCopiedIdx(null);
+      setCopyError("The response could not be copied. Select the text and copy it manually.");
+    }
   }
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-3.5rem)] lg:h-screen bg-white">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-white shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#7C3AED] flex items-center justify-center shrink-0">
-            <Sparkles size={18} className="text-white" />
+    <section className="flex h-full min-h-0 flex-col bg-surface" aria-label="Template AI preview">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-border px-3 py-3 sm:px-4">
+        <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-foreground-primary">Template preview</h2>
+            <Pill tone="violet">Deterministic template engine</Pill>
           </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
-              BizConnect AI
-            </h2>
-            <p className="text-[10px] text-slate-500 truncate">
-              {plan.name} plan · {aiDraftsRemaining} of {dailyLimit} AI requests left today
-            </p>
-          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-foreground-muted">
+            {plan.name} plan · {aiDraftsRemaining} of {dailyLimit} local template uses left today
+          </p>
         </div>
-
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          {/* One shared daily counter, sourced from the workspace plan usage. */}
-          <span
-            className={cn(
-              "px-2.5 py-1 rounded-full text-[11px] font-semibold",
-              aiDraftsRemaining === 0
-                ? "bg-[#FEF2F2] text-[#B91C1C]"
-                : "bg-[#FEF3C7] text-[#D97706]"
-            )}
-          >
-            {aiDraftsUsedToday}/{dailyLimit} today
-          </span>
-
-          {/* Model switcher */}
-          <div className="relative">
-            <button
-              onClick={() => {
-                if (!canChangeModel) return;
-                setModelDropdownOpen(!modelDropdownOpen);
-              }}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all max-w-[10rem]",
-                canChangeModel
-                  ? "border-slate-200 bg-white hover:bg-slate-50 text-[#0F172A]"
-                  : "border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed"
-              )}
-            >
-              <span className="truncate">{activeModel?.name}</span>
-              {!canChangeModel && <Lock size={11} className="text-slate-400" />}
-              {canChangeModel && <ChevronDown size={12} />}
-            </button>
-            {modelDropdownOpen && canChangeModel && (
-              <div className="absolute right-0 top-full mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden z-10">
-                {MODELS.map((m) => (
-                  <button
-                    key={m.id}
-                    onClick={() => {
-                      setSelectedModel(m.id);
-                      setModelDropdownOpen(false);
-                    }}
-                    className={cn(
-                      "w-full px-3 py-2.5 text-left text-xs flex items-center justify-between hover:bg-slate-50 transition-colors",
-                      selectedModel === m.id
-                        ? "bg-[#EEF2FF] text-[#4F46E5]"
-                        : "text-[#0F172A]"
-                    )}
-                  >
-                    {m.name}
-                    {m.free && (
-                      <span className="text-[10px] text-[#10B981] font-medium">
-                        Free
-                      </span>
-                    )}
-                    {!m.free && !canChangeModel && (
-                      <Lock size={10} className="text-slate-400" />
-                    )}
-                  </button>
-                ))}
-                <p className="border-t border-slate-100 px-3 py-2 text-[10px] leading-relaxed text-slate-400">
-                  Model labels are demo placeholders. Every selection uses the same
-                  deterministic template responses.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums",
+            aiDraftsRemaining === 0
+              ? "bg-danger-soft text-danger-text"
+              : "bg-warning-soft text-warning-text"
+          )}
+        >
+          {aiDraftsUsedToday}/{dailyLimit} today
+        </span>
       </div>
 
-      <p className="shrink-0 border-b border-amber-100 bg-[#FFFBEB] px-4 py-1.5 text-[10px] text-[#92400E]">
-        Template preview only — no post, message, video, document or deployment is
-        created.
+      <p className="shrink-0 border-b border-warning-border bg-warning-soft px-3 py-2 text-[10px] leading-relaxed text-warning-text sm:px-4">
+        Template preview only — no provider request, generation, export or upload. A selected video is played only in this browser; nothing is posted, messaged or deployed.
       </p>
 
-      {/* Messages — single scroll surface */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#F8FAFC]">
-        {messages.map((m, i) => (
+      <LocalVideoPreview />
+
+      <div aria-live="polite" className="sr-only">
+        {copiedIdx !== null ? "Template response copied." : ""}
+      </div>
+      {copyError && (
+        <p role="alert" className="border-b border-danger-border bg-danger-soft px-3 py-2 text-[11px] text-danger-text sm:px-4">
+          {copyError}
+        </p>
+      )}
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-canvas/20 px-3 py-4 sm:px-4">
+        {messages.map((message, index) => (
           <div
-            key={i}
-            className={cn(
-              "flex",
-              m.role === "user" ? "justify-end" : "justify-start"
-            )}
+            key={index}
+            className={cn("flex", message.role === "user" ? "justify-end" : "justify-start")}
           >
             <div
               className={cn(
-                "max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed relative group",
-                m.role === "user"
-                  ? "bg-[#4F46E5] text-white rounded-br-md"
-                  : "bg-white text-[#0F172A] border border-slate-200 rounded-bl-md shadow-sm"
+                "group relative min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                message.role === "user"
+                  ? "rounded-br-md bg-accent text-white"
+                  : "rounded-bl-md border border-border bg-surface text-foreground-primary"
               )}
             >
-              <p className="whitespace-pre-wrap">{m.text}</p>
-              {m.role === "ai" && (
+              <p className="whitespace-pre-wrap break-words">{message.text}</p>
+              {message.role === "ai" && (
                 <button
-                  onClick={() => copyText(m.text, i)}
-                  className="absolute top-2 right-2 p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-slate-100 transition-all"
+                  type="button"
+                  onClick={() => copyText(message.text, index)}
+                  aria-label="Copy template response"
+                  className="absolute right-2 top-2 rounded-lg p-1 text-foreground-muted opacity-0 transition-opacity hover:bg-surface-raised hover:text-foreground-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 group-hover:opacity-100"
                 >
-                  {copiedIdx === i ? (
-                    <Check size={12} className="text-[#10B981]" />
+                  {copiedIdx === index ? (
+                    <Check size={12} className="text-success-text" />
                   ) : (
-                    <Copy size={12} className="text-slate-400" />
+                    <Copy size={12} />
                   )}
                 </button>
               )}
             </div>
           </div>
         ))}
-        {isTyping && (
-          <div className="flex justify-start">
-            <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-md px-4 py-3 shadow-sm">
-              <div className="flex gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-slate-300 animate-bounce" style={{ animationDelay: "0ms" }} />
-                <span className="w-2 h-2 rounded-full bg-slate-300 animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="w-2 h-2 rounded-full bg-slate-300 animate-bounce" style={{ animationDelay: "300ms" }} />
-              </div>
-            </div>
-          </div>
-        )}
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Composer */}
-      <div className="px-4 py-3 border-t border-slate-200 bg-white shrink-0">
-        <div className="flex items-center gap-2">
+      <div className="shrink-0 space-y-2 border-t border-border bg-surface px-3 py-3 sm:px-4">
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Template examples">
+          {SUGGESTIONS.map(suggestion => (
+            <button
+              key={suggestion}
+              type="button"
+              disabled={aiDraftsRemaining <= 0}
+              onClick={() => send(suggestion)}
+              className="shrink-0 rounded-lg border border-border bg-surface-sunken px-2.5 py-1.5 text-[11px] font-semibold text-foreground-secondary transition-colors hover:border-border-strong hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 disabled:opacity-50"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+
+        <form
+          className="flex items-center gap-2"
+          onSubmit={event => {
+            event.preventDefault();
+            send();
+          }}
+        >
           <button
             type="button"
             disabled
             aria-label="Attachments unavailable in this demo"
-            title="Attachments are not available in this deterministic demo"
-            className="p-2 rounded-xl text-slate-300 cursor-not-allowed"
+            title="Attachments are not available in this deterministic template preview"
+            className="shrink-0 rounded-xl p-2 text-border-strong cursor-not-allowed"
           >
             <Paperclip size={18} />
           </button>
           <input
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send()}
+            onChange={event => setDraft(event.target.value)}
+            aria-label="Ask the template assistant"
             placeholder={
               aiDraftsRemaining === 0
-                ? "Daily AI allowance used — resets tomorrow"
-                : "Ask about hashtags, captions, content outlines…"
+                ? "Daily template allowance used — resets tomorrow"
+                : "Ask for a caption, hashtags or a content outline…"
             }
-            className="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+            className="min-w-0 flex-1 rounded-xl border border-border bg-surface-sunken px-3 py-2.5 text-sm text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
           />
           <button
             type="button"
             disabled
             aria-label="Voice input unavailable in this demo"
-            title="Voice input is not available in this deterministic demo"
-            className="p-2 rounded-xl text-slate-300 cursor-not-allowed"
+            title="Voice input is not available in this deterministic template preview"
+            className="shrink-0 rounded-xl p-2 text-border-strong cursor-not-allowed"
           >
             <Mic size={18} />
           </button>
           <button
-            onClick={send}
-            disabled={!draft.trim() || isTyping || aiDraftsRemaining <= 0}
-            className="p-2.5 rounded-xl bg-[#4F46E5] text-white hover:bg-[#4338CA] transition-colors disabled:opacity-40"
+            type="submit"
+            disabled={!draft.trim() || aiDraftsRemaining <= 0}
+            aria-label="Ask template assistant"
+            className="shrink-0 rounded-xl bg-accent p-2.5 text-white transition-colors hover:bg-accent-hover disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             <Send size={16} />
           </button>
-        </div>
+        </form>
+
         {aiDraftsRemaining === 0 && (
           <p
             role="status"
-            className="mt-2 rounded-xl border border-rose-200 bg-[#FFF1F2] px-3 py-2 text-[10px] leading-relaxed text-[#9F1239]"
+            className="rounded-xl border border-danger-border bg-danger-soft px-3 py-2 text-[10px] leading-relaxed text-danger-text"
           >
             {quotaMessage} Resets at the start of the next local day.
           </p>
         )}
-        {!canChangeModel && (
-          <p className="text-[10px] text-slate-400 mt-1.5 text-center">
-            <Lock size={9} className="inline mr-1" />
-            Model switcher is a Pro/Premium preview; replies stay deterministic
-          </p>
-        )}
       </div>
-    </div>
+    </section>
   );
 }

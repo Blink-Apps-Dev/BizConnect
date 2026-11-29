@@ -8,7 +8,7 @@
 
 /** The input treatment used across the business screens. */
 export const INPUT_CLASS =
-  "w-full rounded-xl border bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25 focus:border-[#4F46E5] disabled:bg-slate-50 disabled:text-slate-500";
+  "w-full rounded-xl border bg-surface px-3 py-2.5 text-sm text-foreground-primary placeholder:text-foreground-muted transition-all focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent disabled:bg-surface-raised disabled:text-foreground-muted";
 
 export interface FieldError {
   field: string;

@@ -8,9 +8,10 @@ import { parseAuthMode } from "@/lib/supabase/config";
 const AUTH_MODE = parseAuthMode(process.env.AUTH_MODE);
 
 export const metadata: Metadata = {
-  title: "BizConnect — Social Commerce for Builders & Businesses",
+  title: "BizConnect — Business Inbox for Owners, Creators and Developers",
   description:
-    "Sleek social-commerce platform for business owners, creators and developers: Feed, Marketplace, AI Hub, Chat, Orgs, and Profile — with a dynamic ambient background and sharp high-contrast UI.",
+    "A focused business workspace for enquiries, grounded replies, leads, customer history, activity and finance — with honest simulated channels and no external sending.",
+  themeColor: "#05080f",
   icons: {
     icon: [
       {
@@ -27,8 +28,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="scroll-smooth">
-      <body className="antialiased">
+    <html lang="en" className="dark scroll-smooth">
+      <body className="min-h-screen bg-canvas font-sans text-foreground-primary antialiased">
         <Providers authMode={AUTH_MODE}>{children}</Providers>
       </body>
     </html>

@@ -24,8 +24,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, Database, ShieldAlert } from "lucide-react";
-import { Button, Card, Pill, SectionTitle } from "@/components/ui";
+import { BarChart3, Database, ShieldAlert, Sparkles } from "lucide-react";
+import { Button, Card, Pill } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/app/context/AppContext";
 import { useAuth } from "@/app/context/AuthContext";
@@ -52,11 +52,13 @@ import type { FinancialPeriod, FinancialRecord, FinancialReport } from "@/lib/fi
 import {
   CUSTOM_PERIOD,
   FinanceDashboard,
+  PeriodPicker,
   type FinancePeriodChoice,
 } from "@/app/components/finance/FinanceDashboard";
 import type { RecordBody, RecordFormResult } from "@/app/components/finance/RecordForm";
 import { FinanceAssistant } from "@/app/components/finance/FinanceAssistant";
 import { WorkspaceTabs } from "./WorkspaceTabs";
+import { useFinanceAi } from "@/app/context/FinanceAiContext";
 
 /* ------------------------------------------------------------------ */
 /* Shared shapes                                                      */
@@ -64,9 +66,11 @@ import { WorkspaceTabs } from "./WorkspaceTabs";
 
 type FinanceSource =
   | { status: "loading" }
-  | { status: "blocked"; title: string; body: string; action?: { label: string; onClick: () => void } }
+  | { status: "blocked"; requestKey?: string; title: string; body: string; action?: { label: string; onClick: () => void } }
   | {
       status: "ready";
+      requestKey?: string;
+      businessId: string;
       businessName: string;
       demonstration: boolean;
       today: string;
@@ -163,6 +167,7 @@ function buildDemoSource(input: {
 
   return {
     status: "ready",
+    businessId: input.businessId,
     businessName: input.businessName,
     demonstration: true,
     today: input.today,
@@ -188,6 +193,18 @@ async function loadStoredReport(
   | { status: "ready"; payload: ReadyPayload }
   | { status: "blocked"; title: string; body: string }
 > {
+  // A local (non-UUID) business id can never be a ledger row's owner, and the
+  // endpoint answers `business_not_found` for it. Refuse before the request so
+  // the state on screen says "this browser's demo id" rather than looking like
+  // a lost or empty ledger.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(businessId)) {
+    return {
+      status: "blocked",
+      title: "The stored ledger needs an account-owned business",
+      body: "This business is the seeded local demo identity, not a row on your account, so no ledger was requested and no figure is shown. Create or open a business on a signed-in account to read its recorded sales.",
+    };
+  }
+
   const params = new URLSearchParams();
   const query = periodQuery(choice);
   if (query.preset) params.set("preset", query.preset);
@@ -297,19 +314,21 @@ function Blocked({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <Card className="p-6 max-w-2xl">
+    <Card className="max-w-2xl p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-          <ShieldAlert size={18} className="text-slate-500" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-sunken">
+          <ShieldAlert size={17} className="text-foreground-muted" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h3 className="font-display text-base font-bold text-foreground-primary">
             {title}
           </h3>
-          <p className="text-sm text-slate-600 mt-1.5">{body}</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-foreground-secondary">{body}</p>
           {action && (
-            <div className="mt-4">
-              <Button onClick={action.onClick}>{action.label}</Button>
+            <div className="mt-3">
+              <Button size="sm" onClick={action.onClick}>
+                {action.label}
+              </Button>
             </div>
           )}
         </div>
@@ -326,6 +345,7 @@ export function FinanceView() {
   const auth = useAuth();
   const { setAuthOpen, setActiveView } = useApp();
   const { state } = useWorkspace();
+  const { publish: publishFinanceAi } = useFinanceAi();
 
   const [mode, setMode] = useState<"demo" | "stored">("demo");
   const [choice, setChoice] = useState<FinancePeriodChoice>({
@@ -344,8 +364,17 @@ export function FinanceView() {
   const [refreshing, setRefreshing] = useState(false);
 
   const today = isoToday();
+  const authLoading = mode === "stored" && auth.authMode === "supabase" && auth.status === "loading";
+  /** True when this deployment has no account backend, so a ledger cannot exist. */
+  const ledgerUnconfigured = mode === "stored" && auth.authMode !== "supabase";
 
-  /* the demo overlay belongs to this browser only */
+  /**
+   * The demonstration overlay is this browser's own record store, so it must be
+   * re-read whenever the demo business changes. `reloadToken` is what the demo
+   * write path bumps after a successful add: without it a newly filed row would
+   * stay invisible until the period or business changed, because `overlay` is
+   * only ever written by the effect below.
+   */
   useEffect(() => {
     let raw: string | null = null;
     try {
@@ -360,7 +389,7 @@ export function FinanceView() {
       parsed = [];
     }
     setOverlay(parseDemoOverlay(parsed, state.business.id));
-  }, [state.business.id]);
+  }, [state.business.id, reloadToken]);
 
   const persistOverlay = useCallback(
     (rows: FinancialRecord[]): boolean => {
@@ -460,7 +489,13 @@ export function FinanceView() {
 
   useEffect(() => {
     if (mode !== "stored") return;
-    if (auth.authMode !== "supabase" || !auth.user) return;
+    // In the local browser demo there is no account and no server bundle that
+    // can read a ledger, so `/api/businesses` answers 503 without telling us
+    // anything. Promising a read that cannot happen is worse than not making
+    // it: the unconfigured state below is reached directly, and no request is
+    // issued at all.
+    if (auth.authMode !== "supabase") return;
+    if (!auth.user) return;
     if (portfolio.status !== "loading") return;
     void loadPortfolio();
   }, [mode, auth.authMode, auth.user?.id, portfolio.status, loadPortfolio]);
@@ -475,21 +510,49 @@ export function FinanceView() {
     return businesses.find((business) => business.id === businessId) ?? businesses[0];
   }, [businesses, businessId]);
 
+  /**
+   * A result belongs to one account, business and exact period choice. Comparing
+   * this key during render hides an old result in the same commit that selects a
+   * new business or period; the effect does not get a chance to paint it first.
+   * Refresh deliberately keeps the key so the current report can stay readable
+   * behind its loading indicator.
+   */
+  const storedRequestKey = selected && auth.user
+    ? JSON.stringify([
+        auth.user.id,
+        selected.id,
+        choice.preset,
+        choice.from,
+        choice.to,
+        choice.currency,
+      ])
+    : null;
+
   useEffect(() => {
     if (mode !== "stored") return;
-    if (!selected) return;
+    // The unconfigured state above already explains why nothing can be read,
+    // and a request in that state could only ever fail. Never start one.
+    if (ledgerUnconfigured) return;
+    if (!selected || !storedRequestKey) return;
+    const requestKey = storedRequestKey;
     let cancelled = false;
     setRefreshing(true);
-    setStored((current) => (current.status === "ready" ? current : { status: "loading" }));
+    setStored((current) => (
+      current.status !== "loading" && current.requestKey === requestKey
+        ? current
+        : { status: "loading" }
+    ));
     void loadStoredReport(selected.id, choice).then((result) => {
       if (cancelled) return;
       setRefreshing(false);
       if (result.status === "blocked") {
-        setStored({ status: "blocked", title: result.title, body: result.body });
+        setStored({ status: "blocked", requestKey, title: result.title, body: result.body });
         return;
       }
       setStored({
         status: "ready",
+        requestKey,
+        businessId: selected.id,
         businessName: selected.name,
         demonstration: false,
         ...result.payload,
@@ -498,7 +561,7 @@ export function FinanceView() {
     return () => {
       cancelled = true;
     };
-  }, [mode, selected, choice, reloadToken]);
+  }, [mode, ledgerUnconfigured, selected, choice, reloadToken, storedRequestKey]);
 
   const recordStored = useCallback(
     async (body: RecordBody): Promise<RecordFormResult> => {
@@ -546,6 +609,13 @@ export function FinanceView() {
           fields: validation.errors,
         });
       }
+
+      // A row outside the period on screen is accepted and stored — it is real
+      // demonstration data — but it would not move a single figure, so the
+      // owner is told where to look instead of being left to assume the add
+      // silently did nothing.
+      const outsidePeriod = !demoRowInPeriod(validation.value.occurredOn, demoPeriod);
+
       const product = demoProducts.find((entry) => entry.id === validation.value.productId);
       const record = demoOverlayRecord(state.business.id, validation.value, {
         productName: product?.name ?? null,
@@ -565,15 +635,39 @@ export function FinanceView() {
         });
       }
       setOverlay(next);
+      // The same bump makes the overlay effect re-read what was just written,
+      // so the new row is on the dashboard in this commit rather than after a
+      // reload, and the report rebuilds from it.
+      setReloadToken((token) => token + 1);
       return Promise.resolve({
         ok: true,
-        message: "Added to the demonstration figures in this browser only.",
+        message: outsidePeriod
+          ? `Added in this browser only. It falls outside ${demoPeriod.label.toLowerCase()}, so choose a period that contains ${validation.value.occurredOn} to see it in the figures.`
+          : "Added to the demonstration figures in this browser only.",
       });
     },
-    [demoProducts, overlay, persistOverlay, state.business.id, today],
+    [demoProducts, demoPeriod, overlay, persistOverlay, state.business.id, today],
   );
 
-  const source: FinanceSource = mode === "demo" ? demoSource : stored;
+  const source: FinanceSource = mode === "demo"
+    ? demoSource
+    : stored.status !== "loading" && stored.requestKey === storedRequestKey
+      ? stored
+      : { status: "loading" };
+
+  const financeAiReport = source.status === "ready" ? source.report : null;
+  const financeAiBusinessId = source.status === "ready" ? source.businessId : "";
+  const financeAiDemonstration = source.status === "ready" && source.demonstration;
+  const financeAiBusinessName = source.status === "ready" ? source.businessName : "";
+
+  useEffect(() => {
+    publishFinanceAi(financeAiReport ? {
+      businessId: financeAiBusinessId,
+      report: financeAiReport,
+      demonstration: financeAiDemonstration,
+      businessName: financeAiBusinessName,
+    } : null);
+  }, [publishFinanceAi, financeAiReport, financeAiBusinessId, financeAiDemonstration, financeAiBusinessName]);
 
   const headerNote =
     mode === "demo"
@@ -581,20 +675,27 @@ export function FinanceView() {
       : "Your own recorded sales and expenses, read from the ledger for a business on this account.";
 
   return (
-    <div className="h-[calc(100dvh-3.5rem)] lg:h-screen overflow-y-auto bg-slate-50/40">
-      <div className="px-4 py-5 mx-auto w-full max-w-5xl min-w-0 space-y-5">
+    <div className="h-[calc(100dvh-3.5rem)] overflow-y-auto bg-canvas lg:h-screen">
+      <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4 px-3 py-4 sm:px-4 sm:py-5">
         <WorkspaceTabs />
         <div className="min-w-0">
-          <SectionTitle
-            title="Financial Intelligence"
-            subtitle="Recorded sales and expenses only. An enquiry is demand, a converted lead is a stage, and neither is income until you record the money."
-            action={
-              <Pill tone={mode === "demo" ? "amber" : "indigo"}>
-                <BarChart3 size={11} className="mr-1" />
-                {mode === "demo" ? "Demonstration data" : "Your stored ledger"}
-              </Pill>
-            }
-          />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <BarChart3 size={18} className="text-accent-text" />
+                <h1 className="text-base font-bold tracking-tight text-foreground-primary">
+                  Financial Intelligence
+                </h1>
+              </div>
+              <p className="mt-1 max-w-3xl text-xs leading-relaxed text-foreground-muted">
+                Recorded sales and expenses only. An enquiry is demand, a converted lead is a stage,
+                and neither is income until you record the money.
+              </p>
+            </div>
+            <Pill tone={mode === "demo" ? "amber" : "indigo"}>
+              {mode === "demo" ? "Demonstration data" : "Your stored ledger"}
+            </Pill>
+          </div>
           <div
             className="mt-3 flex flex-wrap items-center gap-1.5 min-w-0"
             role="group"
@@ -612,23 +713,36 @@ export function FinanceView() {
                 aria-pressed={mode === option.id}
                 onClick={() => setMode(option.id)}
                 className={cn(
-                  "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                  "rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                   mode === option.id
-                    ? "bg-[#0F172A] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                    ? "border-accent bg-accent text-white"
+                    : "border-border bg-surface-sunken text-foreground-secondary hover:border-border-strong hover:text-foreground-primary",
                 )}
               >
                 {option.label}
               </button>
             ))}
-            <span className="text-[10px] text-slate-400">
+            <span className="text-[10px] text-foreground-muted">
               {mode === "demo" ? "this browser" : "your account"}
             </span>
+            {source.status === "ready" && (
+              <Button type="button" variant="ghost" size="xs" onClick={() => setActiveView("finance-ai")}>
+                <Sparkles size={13} className="mr-1" />
+                Open Finance AI
+              </Button>
+            )}
           </div>
-          <p className="mt-2 text-[11px] text-slate-500 min-w-0">{headerNote}</p>
+          <p className="mt-2 text-[11px] leading-relaxed text-foreground-muted min-w-0">{headerNote}</p>
         </div>
 
-        {mode === "stored" && auth.authMode !== "supabase" && (
+        {authLoading && (
+          <Card className="p-4" aria-busy="true">
+            <p className="text-sm text-foreground-muted">Checking your account…</p>
+            <div className="mt-4 h-16 rounded-xl bg-surface-raised animate-pulse" aria-hidden="true" />
+          </Card>
+        )}
+
+        {mode === "stored" && !authLoading && auth.authMode !== "supabase" && (
           <Blocked
             title="The stored ledger needs a BizConnect account"
             body="This build runs the local browser demo, so there is no account to own a business and no
@@ -651,9 +765,9 @@ export function FinanceView() {
           && auth.authMode === "supabase"
           && auth.user
           && portfolio.status === "loading" && (
-          <Card className="p-6" aria-busy="true">
-            <p className="text-sm text-slate-500">Loading your businesses…</p>
-            <div className="mt-4 h-16 rounded-xl bg-slate-100 animate-pulse" aria-hidden="true" />
+          <Card className="p-4" aria-busy="true">
+            <p className="text-sm text-foreground-muted">Loading your businesses…</p>
+            <div className="mt-4 h-16 rounded-xl bg-surface-raised animate-pulse" aria-hidden="true" />
           </Card>
         )}
 
@@ -693,10 +807,10 @@ export function FinanceView() {
                 aria-pressed={selected?.id === business.id}
                 onClick={() => setBusinessId(business.id)}
                 className={cn(
-                  "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                   selected?.id === business.id
-                    ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
-                    : "border-[#E2E8F0] bg-white text-slate-600 hover:border-[#CBD5E1]",
+                    ? "border-accent bg-accent-soft text-accent-text"
+                    : "border-border bg-surface text-foreground-secondary hover:border-border-strong",
                 )}
               >
                 {business.name}
@@ -710,7 +824,7 @@ export function FinanceView() {
           && auth.user
           && portfolio.status === "ready"
           && businesses.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-foreground-muted min-w-0">
             <Database size={11} className="shrink-0" />
             <span>
               Rows are written by the API. Only members of {selected?.name ?? "this business"} can read
@@ -722,17 +836,17 @@ export function FinanceView() {
         {/* `selected` is null until a business is known, and the ledger is only ever requested for a
             selected business, so this card would otherwise promise a read that never starts. */}
         {source.status === "loading" && selected && (
-          <Card className="p-6" aria-busy="true">
-            <p className="text-sm text-slate-500">Loading the ledger…</p>
+          <Card className="p-4" aria-busy="true">
+            <p className="text-sm text-foreground-muted">Loading the ledger…</p>
             <div className="mt-4 space-y-3" aria-hidden="true">
-              <div className="h-24 w-full rounded-xl bg-slate-100 animate-pulse" />
-              <div className="h-40 w-full rounded-xl bg-slate-100 animate-pulse" />
+              <div className="h-24 w-full rounded-xl bg-surface-raised animate-pulse" />
+              <div className="h-40 w-full rounded-xl bg-surface-raised animate-pulse" />
             </div>
           </Card>
         )}
 
         {source.status === "blocked" && (
-          <Blocked title={source.title} body={source.body} />
+          <Blocked title={source.title} body={source.body} action={source.action} />
         )}
 
         {source.status === "ready" && (
@@ -755,8 +869,15 @@ export function FinanceView() {
 
         {source.status === "ready" && (
           <FinanceAssistant
+            businessId={source.businessId}
             report={source.report}
             demonstration={source.demonstration}
+            context={{
+              businessId: source.businessId,
+              businessName: source.businessName,
+              periodLabel: source.period.label,
+              source: source.demonstration ? "demo" : "stored",
+            }}
           />
         )}
       </div>

@@ -14,7 +14,6 @@
 import { ArrowUpRight, CalendarClock, ShieldCheck, Wrench } from "lucide-react";
 import { ProviderMarkTile } from "@/app/components/brands/ProviderMark";
 import { Badge, Button, Card, Pill } from "@/components/ui";
-import { cn } from "@/lib/utils";
 import { PLATFORM_LABELS } from "@/lib/domain/types";
 import {
   PLATFORM_API_SUPPORT_LABELS,
@@ -47,16 +46,16 @@ function formatConnectedAt(iso: string | null): string | null {
 
 function CapabilityRow({ capability }: { capability: SocialCapability }) {
   return (
-    <li className="flex flex-col gap-1 py-2 border-b border-[#F1F5F9] last:border-b-0">
+    <li className="flex flex-col gap-1 py-2 border-b border-border-subtle last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-[#0F172A]">
+        <span className="text-xs font-semibold text-foreground-primary">
           {SOCIAL_CAPABILITY_LABELS[capability.id]}
         </span>
         <Pill tone={SUPPORT_TONES[capability.support]} className="px-2 py-0.5 text-[10px]">
           {PLATFORM_API_SUPPORT_LABELS[capability.support]}
         </Pill>
       </div>
-      <p className="text-[11px] leading-relaxed text-slate-600">{capability.note}</p>
+      <p className="text-[11px] leading-relaxed text-foreground-secondary">{capability.note}</p>
     </li>
   );
 }
@@ -85,139 +84,136 @@ export function ConnectionCard({ item, onAction }: ConnectionCardProps) {
   const hasLearnMore = item.actions.includes("learn-more");
 
   return (
-    <Card className="p-4 sm:p-5 flex flex-col gap-3 min-w-0">
-      {/* Identity + status */}
-      <div className="flex items-start gap-3 min-w-0">
-        <ProviderMarkTile id={provider.id} color={provider.color} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="text-sm font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] truncate">
-              {provider.name}
-            </h3>
-            <Pill
-              tone={provider.stage === "beta" ? "violet" : "slate"}
-              className="px-2 py-0.5 text-[10px]"
-            >
-              {stageLabel(provider.stage)}
-            </Pill>
+    <Card className="min-w-0 overflow-hidden">
+      <div className="flex flex-col gap-3 min-w-0">
+        <div className="p-3 sm:p-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <ProviderMarkTile id={provider.id} color={provider.color} size="sm" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-sm font-bold text-foreground-primary font-display truncate">
+                  {provider.name}
+                </h3>
+                <Pill
+                  tone={provider.stage === "beta" ? "violet" : "slate"}
+                  className="px-2 py-0.5 text-[10px]"
+                >
+                  {stageLabel(provider.stage)}
+                </Pill>
+              </div>
+              <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-foreground-muted">{provider.blurb}</p>
+            </div>
+            <div className="shrink-0">
+              <StatusBadge item={item} />
+            </div>
           </div>
-          <p className="text-xs text-slate-600 mt-1 leading-relaxed">{provider.blurb}</p>
-        </div>
-        <div className="shrink-0">
-          <StatusBadge item={item} />
-        </div>
-      </div>
 
-      {/* The connection claim itself */}
-      <div
-        className={cn(
-          "rounded-xl border px-3 py-2.5",
-          item.status === "connected"
-            ? "border-[#A7F3D0] bg-[#ECFDF5]"
-            : item.status === "action-required"
-              ? "border-[#FCD34D] bg-[#FFFBEB]"
-              : "border-[#E2E8F0] bg-[#F8FAFC]"
-        )}
-      >
-        <p className="text-xs font-semibold text-[#0F172A]">{item.headline}</p>
-        {item.accountLabel && (
-          <p className="text-[11px] text-slate-700 mt-1 break-words">
-            Account: {item.accountLabel}
-          </p>
-        )}
-        {connectedAt && (
-          <p className="text-[11px] text-slate-600 mt-1 flex items-center gap-1.5">
-            <CalendarClock size={12} className="shrink-0" />
-            Authorised {connectedAt}
-          </p>
-        )}
-        <p className="text-[11px] leading-relaxed text-slate-600 mt-1.5">{item.detail}</p>
-      </div>
+          <div className="mt-3 rounded-xl border border-border bg-surface-raised p-3">
+            <p className="text-xs font-semibold text-foreground-primary">{item.headline}</p>
+            {item.accountLabel && (
+              <p className="mt-1 break-words text-[11px] text-foreground-muted">
+                Account: {item.accountLabel}
+              </p>
+            )}
+            {connectedAt && (
+              <p className="mt-1 flex items-center gap-1.5 text-[11px] text-foreground-muted">
+                <CalendarClock size={12} className="shrink-0" />
+                Authorised {connectedAt}
+              </p>
+            )}
+            <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-foreground-muted">{item.detail}</p>
+          </div>
 
-      {/* Relationship to the inbox, stated so the two are not confused. */}
-      {provider.inboxChannel && (
-        <p className="text-[11px] leading-relaxed text-slate-500">
-          {PLATFORM_LABELS[provider.inboxChannel]} already appears in the Business
-          Inbox as a message channel — simulated today, not a connected account.
-        </p>
-      )}
+          {provider.inboxChannel && (
+            <p className="mt-2 text-[10px] leading-relaxed text-foreground-faint">
+              {PLATFORM_LABELS[provider.inboxChannel]} already appears in the Business
+              Inbox as a message channel — simulated today, not a connected account.
+            </p>
+          )}
 
-      {/* Platform API reality */}
-      <div>
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          <Wrench size={11} className="shrink-0" />
-          What {provider.name} allows
-        </p>
-        <p className="text-[10px] text-slate-500 mt-0.5">
-          The platform's own API rules — not something BizConnect can do yet.
-        </p>
-        <ul className="mt-1.5">
-          {provider.capabilities.map((capability) => (
-            <CapabilityRow key={capability.id} capability={capability} />
-          ))}
-        </ul>
-      </div>
-
-      {/* What a real connection would enable */}
-      <div>
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          <ShieldCheck size={11} className="shrink-0" />
-          When it is connected
-        </p>
-        <ul className="mt-1.5 space-y-1">
-          {provider.enablementPreview.map((line) => (
-            <li
-              key={line}
-              className="text-[11px] leading-relaxed text-slate-600 flex gap-1.5"
-            >
-              <span className="text-slate-300 shrink-0" aria-hidden="true">
-                •
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {hasConnect && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onAction("connect", item)}
+                aria-label={`Why ${provider.name} cannot be connected yet`}
+              >
+                Connect
+              </Button>
+            )}
+            {hasReconnect && (
+              <Button variant="primary" size="sm" onClick={() => onAction("reconnect", item)}>
+                Reconnect
+              </Button>
+            )}
+            {hasManage && (
+              <Button variant="secondary" size="sm" onClick={() => onAction("manage", item)}>
+                Manage
+              </Button>
+            )}
+            {hasLearnMore && (
+              <a
+                href={provider.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-w-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-soft"
+                aria-label={`${provider.name} developer documentation (opens in a new tab)`}
+              >
+                <span>Learn more</span>
+                <ArrowUpRight size={13} className="shrink-0" />
+              </a>
+            )}
+            {!hasConnect && !hasReconnect && item.status !== "connected" && (
+              <span className="text-[11px] text-foreground-faint">
+                No sign-in to start yet
               </span>
-              <span className="min-w-0">{line}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+            )}
+          </div>
+        </div>
 
-      {/* Actions */}
-      <div className="flex flex-wrap items-center gap-2 mt-auto pt-1">
-        {hasConnect && (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => onAction("connect", item)}
-            aria-label={`Why ${provider.name} cannot be connected yet`}
-          >
-            Connect
-          </Button>
-        )}
-        {hasReconnect && (
-          <Button variant="primary" size="sm" onClick={() => onAction("reconnect", item)}>
-            Reconnect
-          </Button>
-        )}
-        {hasManage && (
-          <Button variant="secondary" size="sm" onClick={() => onAction("manage", item)}>
-            Manage
-          </Button>
-        )}
-        {hasLearnMore && (
-          <a
-            href={provider.docsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:bg-[#EEF2FF] transition-colors min-w-0"
-            aria-label={`${provider.name} developer documentation (opens in a new tab)`}
-          >
-            <span>Learn more</span>
-            <ArrowUpRight size={13} className="shrink-0" />
-          </a>
-        )}
-        {!hasConnect && !hasReconnect && item.status !== "connected" && (
-          <span className="text-[11px] text-slate-500">
-            No sign-in to start yet
-          </span>
-        )}
+        <details className="group border-t border-border bg-surface-sunken px-3 py-2.5 sm:px-4">
+          <summary className="cursor-pointer list-none text-[11px] font-semibold text-foreground-secondary transition-colors hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45">
+            Platform API rules and what a real connection would enable
+          </summary>
+
+          <div className="mt-3 space-y-4">
+            <div>
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground-muted">
+                <Wrench size={11} className="shrink-0" />
+                What {provider.name} allows
+              </p>
+              <p className="text-[10px] text-foreground-faint mt-0.5">
+                The platform's own API rules — not something BizConnect can do yet.
+              </p>
+              <ul className="mt-1.5">
+                {provider.capabilities.map((capability) => (
+                  <CapabilityRow key={capability.id} capability={capability} />
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground-muted">
+                <ShieldCheck size={11} className="shrink-0" />
+                When it is connected
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {provider.enablementPreview.map((line) => (
+                  <li
+                    key={line}
+                    className="text-[11px] leading-relaxed text-foreground-muted flex gap-1.5"
+                  >
+                    <span className="text-accent-text shrink-0" aria-hidden="true">
+                      •
+                    </span>
+                    <span className="min-w-0">{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </details>
       </div>
     </Card>
   );

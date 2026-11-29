@@ -4,6 +4,7 @@ import { AppProvider } from "@/app/context/AppContext";
 import { AuthProvider } from "@/app/context/AuthContext";
 import type { AuthMode } from "@/lib/auth/state";
 import { WorkspaceProvider } from "@/lib/workspace/store";
+import { FinanceAiProvider } from "@/app/context/FinanceAiContext";
 
 /**
  * AuthProvider owns the server-verified account session and is independent of
@@ -24,7 +25,9 @@ export function Providers({
   return (
     <AuthProvider authMode={authMode}>
       <AppProvider>
-        <WorkspaceProvider>{children}</WorkspaceProvider>
+        <WorkspaceProvider>
+          <FinanceAiProvider>{children}</FinanceAiProvider>
+        </WorkspaceProvider>
       </AppProvider>
     </AuthProvider>
   );

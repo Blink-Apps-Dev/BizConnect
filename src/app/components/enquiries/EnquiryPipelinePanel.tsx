@@ -15,7 +15,7 @@
  * leaves this product.
  */
 
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   Inbox,
@@ -31,6 +31,9 @@ import {
   allowedTransitions,
   pipelineStatuses,
   type EnquiryThread,
+  type EnquiryMessage,
+  type EnquiryRecord,
+  type EnquiryLead,
 } from "@/lib/enquiries/service";
 import {
   buildEnquiryDraft,
@@ -49,7 +52,16 @@ type StatusCounts = Record<PipelineStatus, number>;
 
 type PanelState =
   | { status: "loading" }
-  | { status: "ready"; threads: EnquiryThread[]; counts: StatusCounts; total: number }
+  | {
+      status: "ready";
+      threads: EnquiryThread[];
+      counts: StatusCounts;
+      total: number;
+      page: number;
+      pageSize: number;
+      hasMore: boolean;
+      filter: Filter;
+    }
   | { status: "unavailable"; message: string };
 
 type Filter = "all" | PipelineStatus;
@@ -83,6 +95,54 @@ const ACTIVITY_LABELS: Record<string, string> = {
   lead_created: "Lead created",
   lead_status_changed: "Lead status",
 };
+
+const UNREADABLE_WRITE_RESPONSE =
+  "The server confirmed the request but returned an unreadable response. Reload this enquiry before retrying.";
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** Validate the fields needed to acknowledge a write, not merely a 2xx status. */
+function readRecordedReply(payload: unknown, enquiryId: string): EnquiryMessage | null {
+  const message = asRecord(asRecord(payload)?.message);
+  if (
+    !message ||
+    typeof message.id !== "string" ||
+    message.id.length === 0 ||
+    message.enquiryId !== enquiryId ||
+    message.authorKind !== "business" ||
+    typeof message.body !== "string" ||
+    message.body.trim().length === 0
+  ) {
+    return null;
+  }
+  return message as unknown as EnquiryMessage;
+}
+
+function readUpdatedEnquiry(
+  payload: unknown,
+  enquiryId: string,
+  status: PipelineStatus,
+): EnquiryRecord | null {
+  const enquiry = asRecord(asRecord(payload)?.enquiry);
+  return enquiry?.id === enquiryId && enquiry.status === status
+    ? (enquiry as unknown as EnquiryRecord)
+    : null;
+}
+
+function readUpdatedLead(
+  payload: unknown,
+  leadId: string,
+  status: PipelineStatus,
+): EnquiryLead | null {
+  const lead = asRecord(asRecord(payload)?.lead);
+  return lead?.id === leadId && lead.status === status
+    ? (lead as unknown as EnquiryLead)
+    : null;
+}
 
 /** Mirrors `is_business_staff`: the role that may reply and move a stage. */
 export function canWorkEnquiries(role: string): boolean {
@@ -137,20 +197,20 @@ function ThreadRow({
       className={cn(
         "w-full rounded-xl border px-3.5 py-3 text-left transition-colors",
         active
-          ? "border-[#4F46E5] bg-[#EEF2FF]"
-          : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]",
+          ? "border-accent bg-accent-soft"
+          : "border-border bg-surface hover:border-border-strong",
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-[#0F172A] truncate min-w-0">
+        <p className="text-sm font-semibold text-foreground-primary truncate min-w-0">
           {enquiry.customer?.displayName || enquiry.customer?.contactEmail || "A customer"}
         </p>
-        <span className="text-[11px] text-slate-400 shrink-0 tabular-nums">
+        <span className="text-[11px] text-foreground-muted shrink-0 tabular-nums">
           {dayLabel(enquiry.createdAt)} {clockTime(enquiry.createdAt)}
         </span>
       </div>
-      <p className="text-xs text-slate-600 mt-1 line-clamp-2">{enquiry.subject}</p>
-      <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">{preview}</p>
+      <p className="text-xs text-foreground-secondary mt-1 line-clamp-2">{enquiry.subject}</p>
+      <p className="text-[11px] text-foreground-muted mt-1 line-clamp-1">{preview}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <Badge variant={STATUS_BADGE[enquiry.status]}>
           {STATUS_LABELS[enquiry.status]}
@@ -158,7 +218,7 @@ function ThreadRow({
         {needsReply && <Badge variant="destructive">Needs reply</Badge>}
         {thread.lead && <Badge variant="outline">Lead</Badge>}
         {enquiry.item && (
-          <span className="text-[11px] text-slate-400 truncate ml-auto">{enquiry.item.name}</span>
+          <span className="text-[11px] text-foreground-muted truncate ml-auto">{enquiry.item.name}</span>
         )}
       </div>
     </button>
@@ -174,11 +234,15 @@ function ReplyComposer({
   businessName,
   canWork,
   onRecorded,
+  onReload,
+  reloadVersion,
 }: {
   thread: EnquiryThread;
   businessName: string;
   canWork: boolean;
   onRecorded: (message: string) => void;
+  onReload: () => void;
+  reloadVersion: number;
 }) {
   const bodyId = useId();
   const [body, setBody] = useState("");
@@ -186,6 +250,11 @@ function ReplyComposer({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [offer, setOffer] = useState(0);
+  const [needsReload, setNeedsReload] = useState(false);
+
+  useEffect(() => {
+    setNeedsReload(false);
+  }, [reloadVersion]);
 
   const draft = useMemo(
     () =>
@@ -204,7 +273,7 @@ function ReplyComposer({
 
   if (!canWork) {
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-foreground-muted">
         Your role can read this business&apos;s enquiries but not reply. An owner, admin
         or agent can record a reply.
       </p>
@@ -213,7 +282,7 @@ function ReplyComposer({
 
   if (!open) {
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-foreground-muted">
         This enquiry is {STATUS_LABELS[thread.enquiry.status].toLowerCase()}, so there is
         nothing to reply to. Reopen it from the status control if the customer writes back.
       </p>
@@ -229,7 +298,7 @@ function ReplyComposer({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || needsReload) return;
 
     const trimmed = body.trim();
     if (trimmed.length === 0) {
@@ -263,14 +332,15 @@ function ReplyComposer({
       const payload: unknown = await response.json().catch(() => null);
 
       if (response.ok) {
-        const recorded = (payload as { message?: { body?: unknown } } | null)?.message;
+        const recorded = readRecordedReply(payload, thread.enquiry.id);
+        if (!recorded) {
+          setNeedsReload(true);
+          setFeedback(UNREADABLE_WRITE_RESPONSE);
+          return;
+        }
         setBody("");
         setOffer((current) => current + 1);
-        onRecorded(
-          typeof recorded?.body === "string"
-            ? recorded.body
-            : "Reply recorded in this thread.",
-        );
+        onRecorded("Reply recorded in this thread.");
         return;
       }
 
@@ -290,21 +360,21 @@ function ReplyComposer({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3" noValidate>
-      <div className="rounded-xl border border-dashed border-[#C7D2FE] bg-[#EEF2FF]/60 p-3">
+      <div className="rounded-xl border border-dashed border-accent/40 bg-accent-soft/60 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Sparkles size={13} className="text-[#4F46E5]" />
-          <p className="text-[11px] font-semibold text-[#4F46E5]">{DRAFT_ENGINE_LABEL}</p>
+          <Sparkles size={13} className="text-accent-text" />
+          <p className="text-[11px] font-semibold text-accent-text">{DRAFT_ENGINE_LABEL}</p>
           <Badge variant="outline">{draft.intentLabel}</Badge>
-          <span className="text-[11px] text-slate-500 tabular-nums ml-auto">
+          <span className="text-[11px] text-foreground-muted tabular-nums ml-auto">
             {Math.round(draft.confidence * 100)}% match
           </span>
         </div>
-        <p className="text-[11px] text-slate-600 mt-1.5">
+        <p className="text-[11px] text-foreground-secondary mt-1.5">
           {draftExplanation(draft)}
         </p>
         <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
           {draft.sourceLabels.map((label) => (
-            <li key={label} className="text-[10px] text-slate-500">
+            <li key={label} className="text-[10px] text-foreground-muted">
               {label}
             </li>
           ))}
@@ -324,7 +394,7 @@ function ReplyComposer({
       </div>
 
       <div>
-        <label htmlFor={bodyId} className="text-xs font-semibold text-[#334155]">
+        <label htmlFor={bodyId} className="text-xs font-semibold text-foreground-secondary">
           Reply
         </label>
         <textarea
@@ -345,17 +415,17 @@ function ReplyComposer({
           className={cn(
             INPUT_CLASS,
             "mt-1 resize-none",
-            errors.body ? "border-[#EF4444]" : "border-[#E2E8F0]",
+            errors.body ? "border-danger" : "border-border",
           )}
         />
         <div className="mt-1 flex items-start justify-between gap-3">
           <p
-            className={cn("text-[11px]", errors.body ? "text-[#EF4444]" : "text-slate-500")}
+            className={cn("text-[11px]", errors.body ? "text-danger-text" : "text-foreground-muted")}
             role={errors.body ? "alert" : undefined}
           >
             {errors.body ?? "Recorded in this thread only — BizConnect sends nothing anywhere."}
           </p>
-          <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+          <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">
             {body.trim().length}/{REPLY_MAX_LENGTH}
           </span>
         </div>
@@ -363,17 +433,23 @@ function ReplyComposer({
 
       <div aria-live="polite">
         {feedback && (
-          <p className="text-xs rounded-lg px-3 py-2 bg-[#FEF2F2] text-[#B91C1C]" role="alert">
+          <p className="text-xs rounded-lg px-3 py-2 bg-danger-soft text-danger-text break-words" role="alert">
             {feedback}
           </p>
+        )}
+        {needsReload && (
+          <Button type="button" variant="secondary" size="xs" className="mt-2" onClick={onReload}>
+            <RefreshCw size={13} className="mr-1.5" />
+            Reload enquiry
+          </Button>
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" loading={saving}>
+        <Button type="submit" variant="primary" loading={saving} disabled={needsReload}>
           Record reply
         </Button>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-foreground-muted">
           A first reply moves the enquiry to In progress and opens a lead at New.
         </p>
       </div>
@@ -390,27 +466,39 @@ function StatusControl({
   status,
   disabled,
   onChanged,
+  onReload,
+  reloadVersion,
 }: {
   kind: "enquiry" | "lead";
   status: PipelineStatus;
   disabled: boolean;
   onChanged: (status: PipelineStatus) => Promise<string | null>;
+  onReload: () => void;
+  reloadVersion: number;
 }) {
   const selectId = useId();
   const options = useMemo(() => allowedTransitions(status), [status]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [needsReload, setNeedsReload] = useState(false);
+
+  useEffect(() => {
+    setNeedsReload(false);
+  }, [reloadVersion]);
 
   async function handleChange(next: PipelineStatus) {
+    if (busy || needsReload) return;
     setBusy(true);
+    setMessage(null);
     const failure = await onChanged(next);
+    setNeedsReload(failure === UNREADABLE_WRITE_RESPONSE);
     setMessage(failure);
     setBusy(false);
   }
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={selectId} className="text-xs font-semibold text-[#334155]">
+      <label htmlFor={selectId} className="text-xs font-semibold text-foreground-secondary">
         {kind === "enquiry" ? "Enquiry status" : "Lead status"}
       </label>
       <div className="flex flex-wrap items-center gap-2">
@@ -418,12 +506,12 @@ function StatusControl({
         <select
           id={selectId}
           value=""
-          disabled={disabled || busy || options.length === 0}
+          disabled={disabled || busy || needsReload || options.length === 0}
           onChange={(event) => {
             const next = event.target.value as PipelineStatus;
             if (next) void handleChange(next);
           }}
-          className={cn(INPUT_CLASS, "w-auto appearance-none border-[#E2E8F0] py-1.5 text-xs")}
+          className={cn(INPUT_CLASS, "w-auto appearance-none border-border py-1.5 text-xs")}
         >
           <option value="">
             {options.length === 0 ? "No further change" : "Change to…"}
@@ -436,12 +524,18 @@ function StatusControl({
         </select>
       </div>
       {message && (
-        <p className="text-[11px] text-[#B91C1C]" role="alert">
+        <p className="text-[11px] text-danger-text break-words" role="alert">
           {message}
         </p>
       )}
+      {needsReload && (
+        <Button type="button" variant="secondary" size="xs" onClick={onReload}>
+          <RefreshCw size={13} className="mr-1.5" />
+          Reload enquiry
+        </Button>
+      )}
       {kind === "enquiry" && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-foreground-muted">
           {status === "converted"
             ? "Converted is final for this enquiry."
             : "Converting also converts the lead, in one database call."}
@@ -459,14 +553,24 @@ function ThreadDetail({
   thread,
   businessName,
   canWork,
+  notice,
+  refreshing,
+  refreshError,
+  reloadVersion,
   onBack,
+  onReload,
   onChanged,
 }: {
   thread: EnquiryThread;
   businessName: string;
   canWork: boolean;
+  notice: string | null;
+  refreshing: boolean;
+  refreshError: string | null;
+  reloadVersion: number;
   onBack: () => void;
-  onChanged: (notice: string) => void;
+  onReload: () => void;
+  onChanged: (notice: string) => Promise<void>;
 }) {
   const { enquiry, lead } = thread;
 
@@ -481,7 +585,10 @@ function ThreadDetail({
       });
       const payload: unknown = await response.json().catch(() => null);
       if (response.ok) {
-        onChanged(`Enquiry moved to ${STATUS_LABELS[next]}.`);
+        if (!readUpdatedEnquiry(payload, enquiry.id, next)) {
+          return UNREADABLE_WRITE_RESPONSE;
+        }
+        await onChanged(`Enquiry moved to ${STATUS_LABELS[next]}.`);
         return null;
       }
       return readErrorMessage(payload, "That status change could not be saved.");
@@ -502,7 +609,10 @@ function ThreadDetail({
       });
       const payload: unknown = await response.json().catch(() => null);
       if (response.ok) {
-        onChanged(`Lead moved to ${STATUS_LABELS[next]}.`);
+        if (!readUpdatedLead(payload, lead.id, next)) {
+          return UNREADABLE_WRITE_RESPONSE;
+        }
+        await onChanged(`Lead moved to ${STATUS_LABELS[next]}.`);
         return null;
       }
       return readErrorMessage(payload, "That lead change could not be saved.");
@@ -512,24 +622,47 @@ function ThreadDetail({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy={refreshing}>
       <Button variant="ghost" size="xs" onClick={onBack} className="md:hidden">
         <ArrowLeft size={13} className="mr-1" />
         All enquiries
       </Button>
 
+      {notice && (
+        <p
+          className="text-xs rounded-lg px-3 py-2 bg-success-soft text-success-text break-words"
+          role="status"
+        >
+          {notice}
+        </p>
+      )}
+      {refreshError && (
+        <div className="space-y-2">
+          <p
+            className="text-xs rounded-lg px-3 py-2 bg-danger-soft text-danger-text break-words"
+            role="alert"
+          >
+            {refreshError}
+          </p>
+          <Button variant="secondary" size="xs" onClick={onReload}>
+            <RefreshCw size={13} className="mr-1.5" />
+            Reload enquiry
+          </Button>
+        </div>
+      )}
+
       <Card className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <h3 className="text-sm font-bold text-foreground-primary font-display">
               {enquiry.subject}
             </h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-foreground-muted mt-1">
               {enquiry.customer?.displayName || "A customer"}
               {enquiry.customer?.contactEmail ? ` · ${enquiry.customer.contactEmail}` : ""}
               {enquiry.customer?.contactPhone ? ` · ${enquiry.customer.contactPhone}` : ""}
             </p>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-[11px] text-foreground-muted mt-1">
               Received {dayLabel(enquiry.createdAt)} {clockTime(enquiry.createdAt)} · from{" "}
               {enquiry.source.replace(/_/g, " ")}
             </p>
@@ -538,20 +671,20 @@ function ThreadDetail({
         </div>
 
         {enquiry.item ? (
-          <div className="mt-4 rounded-xl border border-[#E2E8F0] p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <div className="mt-4 rounded-xl border border-border p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground-muted">
               Asked about
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-[#0F172A]">{enquiry.item.name}</p>
+              <p className="text-sm font-semibold text-foreground-primary">{enquiry.item.name}</p>
               <Badge variant="outline">
                 {enquiry.item.itemType === "service" ? "Service" : "Product"}
               </Badge>
-              <span className="text-xs text-slate-600 tabular-nums ml-auto">
+              <span className="text-xs text-foreground-secondary tabular-nums ml-auto">
                 {formatMinorUnits(enquiry.item.priceMinorUnits, enquiry.item.currency)}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-foreground-muted mt-1">
               {enquiry.item.archivedAt
                 ? "Archived item — kept for history."
                 : enquiry.item.isAvailable
@@ -561,7 +694,7 @@ function ThreadDetail({
             </p>
           </div>
         ) : (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-foreground-muted">
             No catalogue item is attached to this enquiry.
           </p>
         )}
@@ -569,10 +702,10 @@ function ThreadDetail({
 
       <Card className="p-5">
         <div className="flex items-center gap-2">
-          <MessageSquare size={14} className="text-[#4F46E5]" />
-          <h3 className="text-sm font-bold text-[#0F172A]">Conversation</h3>
-          <span className="text-[11px] text-slate-400 ml-auto">
-            {thread.messages.length} message{thread.messages.length === 1 ? "" : "s"}
+          <MessageSquare size={14} className="text-accent-text" />
+          <h3 className="text-sm font-bold text-foreground-primary">Conversation</h3>
+          <span className="text-[11px] text-foreground-muted ml-auto">
+            All {thread.messages.length} message{thread.messages.length === 1 ? "" : "s"}
           </span>
         </div>
 
@@ -583,23 +716,23 @@ function ThreadDetail({
               className={cn(
                 "rounded-xl border px-3 py-2.5",
                 message.authorKind === "business"
-                  ? "border-[#C7D2FE] bg-[#EEF2FF]"
-                  : "border-[#E2E8F0] bg-white",
+                  ? "border-accent/40 bg-accent-soft"
+                  : "border-border bg-surface",
               )}
             >
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold text-slate-600">
+                <span className="text-[11px] font-semibold text-foreground-secondary">
                   {message.authorKind === "business" ? businessName || "This business" : "Customer"}
                 </span>
-                <span className="text-[10px] text-slate-400 tabular-nums ml-auto">
+                <span className="text-[10px] text-foreground-muted tabular-nums ml-auto">
                   {dayLabel(message.createdAt)} {clockTime(message.createdAt)}
                 </span>
               </div>
-              <p className="text-xs text-[#0F172A] mt-1 whitespace-pre-wrap break-words">
+              <p className="text-xs text-foreground-primary mt-1 whitespace-pre-wrap break-words">
                 {message.body}
               </p>
               {message.authorKind === "business" && message.recordedInternally && (
-                <p className="text-[10px] text-slate-500 mt-1.5">
+                <p className="text-[10px] text-foreground-muted mt-1.5">
                   Recorded in BizConnect only · not sent to any platform.
                 </p>
               )}
@@ -607,7 +740,7 @@ function ThreadDetail({
           ))}
         </ol>
 
-        <div className="mt-4 border-t border-slate-100 pt-4">
+        <div className="mt-4 border-t border-border-subtle pt-4">
           <ReplyComposer
             thread={thread}
             businessName={businessName}
@@ -615,29 +748,33 @@ function ThreadDetail({
             onRecorded={(notice) => {
               onChanged(notice);
             }}
+            onReload={onReload}
+            reloadVersion={reloadVersion}
           />
         </div>
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-5">
-          <h3 className="text-sm font-bold text-[#0F172A]">Pipeline</h3>
+          <h3 className="text-sm font-bold text-foreground-primary">Pipeline</h3>
           <div className="mt-3 space-y-4">
             <StatusControl
               kind="enquiry"
               status={enquiry.status}
               disabled={!canWork}
               onChanged={changeEnquiryStatus}
+              onReload={onReload}
+              reloadVersion={reloadVersion}
             />
             {lead ? (
-              <div className="rounded-xl border border-[#E2E8F0] p-3">
+              <div className="rounded-xl border border-border p-3">
                 <div className="flex items-center gap-2">
-                  <UserRound size={13} className="text-slate-400" />
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  <UserRound size={13} className="text-foreground-muted" />
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground-muted">
                     Lead
                   </p>
                   {lead.valueMinorUnits > 0 && (
-                    <span className="text-xs text-slate-600 tabular-nums ml-auto">
+                    <span className="text-xs text-foreground-secondary tabular-nums ml-auto">
                       {formatMinorUnits(lead.valueMinorUnits, lead.currency)}
                     </span>
                   )}
@@ -648,11 +785,13 @@ function ThreadDetail({
                     status={lead.status}
                     disabled={!canWork}
                     onChanged={changeLeadStatus}
+                    onReload={onReload}
+                    reloadVersion={reloadVersion}
                   />
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-foreground-muted">
                 No lead yet. One is opened the first time this enquiry gets a reply.
               </p>
             )}
@@ -660,23 +799,23 @@ function ThreadDetail({
         </Card>
 
         <Card className="p-5">
-          <h3 className="text-sm font-bold text-[#0F172A]">Activity</h3>
+          <h3 className="text-sm font-bold text-foreground-primary">Activity — full history</h3>
           {thread.activity.length === 0 ? (
-            <p className="text-xs text-slate-500 mt-2">Nothing recorded yet.</p>
+            <p className="text-xs text-foreground-muted mt-2">Nothing recorded yet.</p>
           ) : (
             <ol className="mt-3 space-y-2">
               {thread.activity.map((entry) => (
                 <li key={entry.id} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#4F46E5] shrink-0" />
+                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-accent shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0F172A]">
+                    <p className="text-xs font-semibold text-foreground-primary">
                       {ACTIVITY_LABELS[entry.kind] ?? entry.kind}
                     </p>
                     {entry.detail && (
-                      <p className="text-[11px] text-slate-500 break-words">{entry.detail}</p>
+                      <p className="text-[11px] text-foreground-muted break-words">{entry.detail}</p>
                     )}
                   </div>
-                  <span className="text-[10px] text-slate-400 tabular-nums ml-auto shrink-0">
+                  <span className="text-[10px] text-foreground-muted tabular-nums ml-auto shrink-0">
                     {dayLabel(entry.createdAt)} {clockTime(entry.createdAt)}
                   </span>
                 </li>
@@ -706,18 +845,18 @@ function LeadPipelineStrip({
   if (leads.length === 0) return null;
 
   return (
-    <div className="mt-4 border-t border-slate-100 pt-4">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-        Lead pipeline
+    <div className="mt-4 border-t border-border-subtle pt-4">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground-muted">
+        Lead pipeline — this page
       </p>
       <div className="mt-2 grid grid-cols-2 lg:grid-cols-4 gap-2">
         {pipelineStatuses().map((stage) => {
           const inStage = leads.filter((entry) => entry.lead.status === stage);
           return (
-            <div key={stage} className="rounded-xl border border-[#E2E8F0] p-2.5">
+            <div key={stage} className="rounded-xl border border-border p-2.5">
               <div className="flex items-center gap-1.5">
                 <Badge variant={STATUS_BADGE[stage]}>{STATUS_LABELS[stage]}</Badge>
-                <span className="text-[11px] text-slate-400 tabular-nums ml-auto">
+                <span className="text-[11px] text-foreground-muted tabular-nums ml-auto">
                   {inStage.length}
                 </span>
               </div>
@@ -732,10 +871,10 @@ function LeadPipelineStrip({
                         thread.enquiry.customer?.displayName || thread.enquiry.subject
                       }`}
                     >
-                      <p className="text-[11px] font-semibold text-[#0F172A] truncate">
+                      <p className="text-[11px] font-semibold text-foreground-primary truncate">
                         {thread.enquiry.customer?.displayName || thread.enquiry.subject}
                       </p>
-                      <p className="text-[10px] text-slate-500 tabular-nums">
+                      <p className="text-[10px] text-foreground-muted tabular-nums">
                         {lead.valueMinorUnits > 0
                           ? formatMinorUnits(lead.valueMinorUnits, lead.currency)
                           : "No value"}
@@ -744,17 +883,17 @@ function LeadPipelineStrip({
                   </li>
                 ))}
                 {inStage.length > 3 && (
-                  <li className="text-[10px] text-slate-400">+{inStage.length - 3} more</li>
+                  <li className="text-[10px] text-foreground-muted">+{inStage.length - 3} more</li>
                 )}
                 {inStage.length === 0 && (
-                  <li className="text-[10px] text-slate-400">Nothing here yet</li>
+                  <li className="text-[10px] text-foreground-muted">Nothing here yet</li>
                 )}
               </ul>
             </div>
           );
         })}
       </div>
-      <p className="text-[10px] text-slate-500 mt-2">
+      <p className="text-[10px] text-foreground-muted mt-2">
         A lead opens when the first reply is recorded and takes its value from the item the
         customer asked about. It is only Converted when you say so.
       </p>
@@ -779,13 +918,36 @@ export function EnquiryPipelinePanel({
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const requestSequence = useRef(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusAfterLoad = useRef(false);
 
   const canWork = canWorkEnquiries(role);
 
-  const load = useCallback(async () => {
-    setState({ status: "loading" });
+  const load = useCallback(async (
+    background = false,
+    page = 1,
+    targetFilter: Filter = "all",
+  ) => {
+    const sequence = ++requestSequence.current;
+    if (background) {
+      setRefreshing(true);
+      setRefreshError(null);
+    } else {
+      setState({ status: "loading" });
+    }
+    const fail = (message: string) => {
+      if (sequence !== requestSequence.current) return;
+      if (background) setRefreshError(message);
+      else setState({ status: "unavailable", message });
+    };
     try {
-      const response = await fetch(`/api/businesses/${businessId}/enquiries`, {
+      const query = new URLSearchParams({ page: String(page), pageSize: "50" });
+      if (targetFilter !== "all") query.set("status", targetFilter);
+      const response = await fetch(`/api/businesses/${businessId}/enquiries?${query}`, {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -793,73 +955,108 @@ export function EnquiryPipelinePanel({
       });
       const payload: unknown = await response.json().catch(() => null);
 
+      if (sequence !== requestSequence.current) return;
       if (!response.ok) {
-        setState({
-          status: "unavailable",
-          message: readErrorMessage(payload, "This business's enquiries could not be loaded."),
-        });
+        fail(readErrorMessage(
+          payload,
+          "This business's enquiries could not be loaded.",
+        ));
         return;
       }
 
-      const record = payload as
-        | { threads?: unknown; counts?: unknown; total?: unknown }
-        | null;
-      const threads = Array.isArray(record?.threads)
-        ? (record.threads as EnquiryThread[]).filter(
-            (thread) =>
-              thread !== null &&
-              typeof thread.enquiry === "object" &&
-              thread.enquiry !== null &&
-              typeof thread.enquiry.id === "string",
-          )
-        : [];
-      const counts = (record?.counts ?? {}) as Partial<StatusCounts>;
+      const record = asRecord(payload);
+      const rawThreads = record?.threads;
+      const total = record?.total;
+      const responsePage = record?.page;
+      const pageSize = record?.pageSize;
+      const hasMore = record?.hasMore;
+      const rawCounts = asRecord(record?.counts);
+      const countValues = {
+        new: rawCounts?.new,
+        in_progress: rawCounts?.in_progress,
+        converted: rawCounts?.converted,
+        closed: rawCounts?.closed,
+      };
+      if (
+        !record ||
+        !Array.isArray(rawThreads) ||
+        !Number.isSafeInteger(total) ||
+        (total as number) < 0 ||
+        !Number.isSafeInteger(responsePage) ||
+        (responsePage as number) < 1 ||
+        !Number.isSafeInteger(pageSize) ||
+        (pageSize as number) < 1 ||
+        typeof hasMore !== "boolean" ||
+        Object.values(countValues).some(
+          (value) => !Number.isSafeInteger(value) || (value as number) < 0,
+        )
+      ) {
+        fail("The server returned an unreadable enquiry page. Reload before using its counts.");
+        return;
+      }
 
+      const threads = rawThreads.filter((thread): thread is EnquiryThread => {
+        const enquiry = asRecord(asRecord(thread)?.enquiry);
+        return enquiry?.businessId === businessId && typeof enquiry.id === "string";
+      });
+      const counts = countValues as StatusCounts;
+
+      setRefreshError(null);
+      setReloadVersion((current) => current + 1);
+      setFilter(targetFilter);
+      if (!background) setSelectedId(null);
+      else {
+        setSelectedId((current) =>
+          current && threads.some((thread) => thread.enquiry.id === current) ? current : null,
+        );
+      }
       setState({
         status: "ready",
         threads,
-        counts: {
-          new: typeof counts.new === "number" ? counts.new : 0,
-          in_progress: typeof counts.in_progress === "number" ? counts.in_progress : 0,
-          converted: typeof counts.converted === "number" ? counts.converted : 0,
-          closed: typeof counts.closed === "number" ? counts.closed : 0,
-        },
-        total: typeof record?.total === "number" ? record.total : threads.length,
+        counts,
+        total: total as number,
+        page: responsePage as number,
+        pageSize: pageSize as number,
+        hasMore,
+        filter: targetFilter,
       });
     } catch {
-      setState({
-        status: "unavailable",
-        message: "Could not reach the server. Check your connection and try again.",
-      });
+      fail("Could not reach the server. Check your connection and try again.");
+    } finally {
+      if (sequence === requestSequence.current) setRefreshing(false);
     }
   }, [businessId]);
 
   useEffect(() => {
     void load();
+    return () => {
+      requestSequence.current += 1;
+    };
   }, [load]);
 
-  const visible = useMemo(() => {
-    if (state.status !== "ready") return [];
-    return filter === "all"
-      ? state.threads
-      : state.threads.filter((thread) => thread.enquiry.status === filter);
-  }, [state, filter]);
+  const visible = state.status === "ready" ? state.threads : [];
 
   const selected = useMemo(() => {
     if (state.status !== "ready" || !selectedId) return null;
     return state.threads.find((thread) => thread.enquiry.id === selectedId) ?? null;
   }, [state, selectedId]);
 
+  useEffect(() => {
+    if (state.status !== "ready" || !focusAfterLoad.current) return;
+    focusAfterLoad.current = false;
+    headingRef.current?.focus();
+  }, [state.status]);
+
   if (state.status === "loading") {
     return (
       <Card className="p-6" aria-busy="true">
-        <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+        <h2 className="text-base font-bold text-foreground-primary font-display">
           Enquiries
         </h2>
-        <p className="text-sm text-slate-500 mt-1">Loading this business&apos;s enquiries…</p>
+        <p className="text-sm text-foreground-muted mt-1">Loading this business&apos;s enquiries…</p>
         <div className="mt-4 space-y-3" aria-hidden="true">
-          <div className="h-20 w-full rounded-xl bg-slate-100 animate-pulse" />
-          <div className="h-20 w-full rounded-xl bg-slate-100 animate-pulse" />
+          <div className="h-20 w-full rounded-xl bg-surface-raised animate-pulse" />
+          <div className="h-20 w-full rounded-xl bg-surface-raised animate-pulse" />
         </div>
       </Card>
     );
@@ -868,14 +1065,14 @@ export function EnquiryPipelinePanel({
   if (state.status === "unavailable") {
     return (
       <Card className="p-6">
-        <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+        <h2 className="text-base font-bold text-foreground-primary font-display">
           Enquiries
         </h2>
-        <p className="text-sm text-slate-600 mt-1.5" role="alert">
+        <p className="text-sm text-foreground-secondary mt-1.5 break-words" role="alert">
           {state.message}
         </p>
         <div className="mt-4">
-          <Button variant="secondary" onClick={() => void load()}>
+          <Button variant="secondary" onClick={() => void load(false, 1, filter)}>
             <RefreshCw size={13} className="mr-1.5" />
             Try again
           </Button>
@@ -890,15 +1087,20 @@ export function EnquiryPipelinePanel({
         thread={selected}
         businessName={businessName}
         canWork={canWork}
+        notice={notice}
+        refreshing={refreshing}
+        refreshError={refreshError}
+        reloadVersion={reloadVersion}
         onBack={() => {
           setSelectedId(null);
-          void load();
         }}
-        onChanged={(message) => {
+        onReload={() => void load(true, state.page, state.filter)}
+        onChanged={async (message) => {
           setNotice(message);
           // The server also writes the lead and the activity rows, so the panel
-          // reloads rather than guessing what changed.
-          void load();
+          // reloads rather than guessing what changed. Keep the confirmed write
+          // and selected thread visible while that read is in flight.
+          await load(true, state.page, state.filter);
         }}
       />
     );
@@ -909,15 +1111,23 @@ export function EnquiryPipelinePanel({
       <Card className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <h2
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-base font-bold text-foreground-primary font-display focus:outline-none"
+            >
               Enquiries
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {state.total} enquiry{state.total === 1 ? "" : "s"} stored for {businessName}.
-              Reply, status and activity come from the database, not from this browser.
+            <p className="text-xs text-foreground-muted mt-0.5">
+              {state.total}{" "}
+              {state.filter === "all"
+                ? `enquir${state.total === 1 ? "y" : "ies"}`
+                : `${FILTERS.find((item) => item.id === state.filter)?.label.toLowerCase()} enquiries`}{" "}
+              stored for {businessName}. This page loaded {state.threads.length}; stage totals
+              cover all stored enquiries.
             </p>
           </div>
-          <Button variant="secondary" size="xs" onClick={() => void load()}>
+          <Button variant="secondary" size="xs" onClick={() => void load(false, state.page, state.filter)}>
             <RefreshCw size={13} className="mr-1.5" />
             Reload
           </Button>
@@ -925,7 +1135,7 @@ export function EnquiryPipelinePanel({
 
         {notice && (
           <p
-            className="mt-3 text-xs rounded-lg px-3 py-2 bg-[#ECFDF5] text-[#047857]"
+            className="mt-3 text-xs rounded-lg px-3 py-2 bg-success-soft text-success-text break-words"
             role="status"
           >
             {notice}
@@ -942,17 +1152,23 @@ export function EnquiryPipelinePanel({
               <button
                 key={option.id}
                 type="button"
-                aria-pressed={filter === option.id}
-                onClick={() => setFilter(option.id)}
+                aria-pressed={state.filter === option.id}
+                onClick={() => {
+                  if (state.filter === option.id) return;
+                  setSelectedId(null);
+                  setNotice(null);
+                  focusAfterLoad.current = true;
+                  void load(false, 1, option.id);
+                }}
                 className={cn(
                   "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
-                  filter === option.id
-                    ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
-                    : "border-[#E2E8F0] bg-white text-slate-600 hover:border-[#CBD5E1]",
+                  state.filter === option.id
+                    ? "border-accent bg-accent-soft text-accent-text"
+                    : "border-border bg-surface text-foreground-secondary hover:border-border-strong",
                 )}
               >
                 {option.label}
-                <span className="ml-1.5 tabular-nums text-slate-400">{count}</span>
+                <span className="ml-1.5 tabular-nums text-foreground-muted">{count}</span>
               </button>
             );
           })}
@@ -963,17 +1179,23 @@ export function EnquiryPipelinePanel({
       {visible.length === 0 ? (
         <Card className="p-6">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-              <Inbox size={18} className="text-[#4F46E5]" />
+            <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+              <Inbox size={18} className="text-accent-text" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#0F172A]">
-                {state.total === 0 ? "No enquiries yet" : "Nothing in this stage"}
-              </h3>
-              <p className="text-sm text-slate-600 mt-1">
+              <h3 className="text-sm font-bold text-foreground-primary">
                 {state.total === 0
-                  ? "When a customer sends an enquiry it appears here with its thread, its lead and its activity."
-                  : `Only ${FILTERS.find((item) => item.id === filter)?.label.toLowerCase()} enquiries appear when this filter is on. Clear it to see the rest.`}
+                  ? state.filter === "all"
+                    ? "No enquiries yet"
+                    : `No ${FILTERS.find((item) => item.id === state.filter)?.label.toLowerCase()} enquiries`
+                  : "No enquiries on this page"}
+              </h3>
+              <p className="text-sm text-foreground-secondary mt-1">
+                {state.total === 0
+                  ? state.filter === "all"
+                    ? "When a customer sends an enquiry it appears here with its thread, its lead and its activity."
+                    : "This stage has no stored enquiries. Choose another stage to see its records."
+                  : "This page is outside the remaining records. Go back a page or reload the current page."}
               </p>
             </div>
           </div>
@@ -995,10 +1217,55 @@ export function EnquiryPipelinePanel({
             ))}
           </ul>
           <Card className="p-5 hidden md:flex items-center justify-center">
-            <p className="text-sm text-slate-500">Choose an enquiry to read its thread.</p>
+            <p className="text-sm text-foreground-muted">Choose an enquiry to read its thread.</p>
           </Card>
         </div>
       )}
+
+      <nav
+        aria-label="Enquiry pages"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2.5"
+      >
+        <p className="text-xs text-foreground-secondary" aria-live="polite">
+          {visible.length === 0
+            ? `No records on this page · ${state.total} stored`
+            : `Showing ${(state.page - 1) * state.pageSize + 1}–${Math.min(
+                state.page * state.pageSize,
+                state.total,
+              )} of ${state.total}`}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="xs"
+            disabled={state.page <= 1}
+            onClick={() => {
+              setSelectedId(null);
+              setNotice(null);
+              focusAfterLoad.current = true;
+              void load(false, state.page - 1, state.filter);
+            }}
+          >
+            Previous
+          </Button>
+          <span className="text-[11px] text-foreground-muted tabular-nums">
+            Page {state.page}
+          </span>
+          <Button
+            variant="secondary"
+            size="xs"
+            disabled={!state.hasMore}
+            onClick={() => {
+              setSelectedId(null);
+              setNotice(null);
+              focusAfterLoad.current = true;
+              void load(false, state.page + 1, state.filter);
+            }}
+          >
+            Next
+          </Button>
+        </div>
+      </nav>
     </div>
   );
 }

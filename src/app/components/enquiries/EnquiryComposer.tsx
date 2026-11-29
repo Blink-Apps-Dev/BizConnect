@@ -201,14 +201,14 @@ export function EnquiryComposer({
     return (
       <Card className="p-6">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] flex items-center justify-center shrink-0">
-            <Check size={18} className="text-[#059669]" />
+          <div className="w-10 h-10 rounded-xl bg-success-soft flex items-center justify-center shrink-0">
+            <Check size={18} className="text-success-text" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <h2 className="text-base font-bold text-foreground-primary font-display">
               Enquiry sent to {businessName}
             </h2>
-            <p className="text-sm text-slate-600 mt-1">
+            <p className="text-sm text-foreground-secondary mt-1">
               Reference{" "}
               <span className="font-semibold tabular-nums">
                 {enquiryReference(submitted.enquiryId) || submitted.enquiryId}
@@ -216,7 +216,7 @@ export function EnquiryComposer({
               · status {submitted.status}. It is stored on this business and now waiting in
               the Business Inbox.
             </p>
-            <p className="text-[11px] text-slate-500 mt-2">
+            <p className="text-[11px] text-foreground-muted mt-2">
               Nothing was emailed or messaged to anyone. BizConnect records the enquiry.
             </p>
           </div>
@@ -242,12 +242,12 @@ export function EnquiryComposer({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Inbox size={15} className="text-[#4F46E5]" />
-            <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+            <Inbox size={15} className="text-accent-text" />
+            <h2 className="text-base font-bold text-foreground-primary font-display">
               Send this business an enquiry
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-foreground-muted mt-1">
             This is the form a customer uses. It posts to{" "}
             <code className="mx-1">/api/enquiries</code> without a session, so the
             business can only be reached by its handle, @{businessHandle}.
@@ -258,8 +258,8 @@ export function EnquiryComposer({
       <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label htmlFor={nameId} className="text-xs font-semibold text-[#334155]">
-              Your name <span className="font-normal text-slate-400">(optional)</span>
+            <label htmlFor={nameId} className="text-xs font-semibold text-foreground-secondary">
+              Your name <span className="font-normal text-foreground-muted">(optional)</span>
             </label>
             <input
               id={nameId}
@@ -271,12 +271,12 @@ export function EnquiryComposer({
               autoComplete="name"
               placeholder="e.g. Priya"
               disabled={submitting}
-              className={cn(INPUT_CLASS, "mt-1 border-[#E2E8F0]")}
+              className={cn(INPUT_CLASS, "mt-1 border-border")}
             />
           </div>
 
           <div>
-            <label htmlFor={emailId} className="text-xs font-semibold text-[#334155]">
+            <label htmlFor={emailId} className="text-xs font-semibold text-foreground-secondary">
               Email
             </label>
             <input
@@ -295,13 +295,13 @@ export function EnquiryComposer({
               className={cn(
                 INPUT_CLASS,
                 "mt-1",
-                errors.contactEmail ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                errors.contactEmail ? "border-danger" : "border-border",
               )}
             />
             <p
               className={cn(
                 "text-[11px] mt-1",
-                errors.contactEmail ? "text-[#EF4444]" : "text-slate-500",
+                errors.contactEmail ? "text-danger-text" : "text-foreground-muted",
               )}
               role={errors.contactEmail ? "alert" : undefined}
             >
@@ -310,8 +310,8 @@ export function EnquiryComposer({
           </div>
 
           <div>
-            <label htmlFor={phoneId} className="text-xs font-semibold text-[#334155]">
-              Phone <span className="font-normal text-slate-400">(optional)</span>
+            <label htmlFor={phoneId} className="text-xs font-semibold text-foreground-secondary">
+              Phone <span className="font-normal text-foreground-muted">(optional)</span>
             </label>
             <input
               id={phoneId}
@@ -330,11 +330,11 @@ export function EnquiryComposer({
               className={cn(
                 INPUT_CLASS,
                 "mt-1",
-                errors.contactPhone ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                errors.contactPhone ? "border-danger" : "border-border",
               )}
             />
             {errors.contactPhone && (
-              <p className="text-[11px] mt-1 text-[#EF4444]" role="alert">
+              <p className="text-[11px] mt-1 text-danger-text" role="alert">
                 {errors.contactPhone}
               </p>
             )}
@@ -342,9 +342,9 @@ export function EnquiryComposer({
 
           {selectableItems.length > 0 && (
             <div>
-              <label htmlFor={itemId} className="text-xs font-semibold text-[#334155]">
+              <label htmlFor={itemId} className="text-xs font-semibold text-foreground-secondary">
                 About which item?{" "}
-                <span className="font-normal text-slate-400">(optional)</span>
+                <span className="font-normal text-foreground-muted">(optional)</span>
               </label>
               <select
                 id={itemId}
@@ -352,7 +352,7 @@ export function EnquiryComposer({
                 value={productId}
                 onChange={(event) => setProductId(event.target.value)}
                 disabled={submitting}
-                className={cn(INPUT_CLASS, "mt-1 appearance-none border-[#E2E8F0]")}
+                className={cn(INPUT_CLASS, "mt-1 appearance-none border-border")}
               >
                 <option value="">Not about a specific item</option>
                 {selectableItems.map((item) => (
@@ -361,7 +361,7 @@ export function EnquiryComposer({
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] mt-1 text-slate-500">
+              <p className="text-[11px] mt-1 text-foreground-muted">
                 Only this business&apos;s own items are offered, and the database checks the
                 id again before saving.
               </p>
@@ -369,7 +369,7 @@ export function EnquiryComposer({
           )}
 
           <div className="sm:col-span-2">
-            <label htmlFor={subjectId} className="text-xs font-semibold text-[#334155]">
+            <label htmlFor={subjectId} className="text-xs font-semibold text-foreground-secondary">
               Subject
             </label>
             <input
@@ -388,24 +388,24 @@ export function EnquiryComposer({
               className={cn(
                 INPUT_CLASS,
                 "mt-1",
-                errors.subject ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                errors.subject ? "border-danger" : "border-border",
               )}
             />
             <div className="mt-1 flex items-start justify-between gap-3">
               <p
-                className={cn("text-[11px]", errors.subject ? "text-[#EF4444]" : "text-slate-500")}
+                className={cn("text-[11px]", errors.subject ? "text-danger-text" : "text-foreground-muted")}
                 role={errors.subject ? "alert" : undefined}
               >
                 {errors.subject ?? "One line the business will recognise."}
               </p>
-              <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+              <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">
                 {subject.trim().length}/{SUBJECT_MAX_LENGTH}
               </span>
             </div>
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor={messageId} className="text-xs font-semibold text-[#334155]">
+            <label htmlFor={messageId} className="text-xs font-semibold text-foreground-secondary">
               Message
             </label>
             <textarea
@@ -424,17 +424,17 @@ export function EnquiryComposer({
               className={cn(
                 INPUT_CLASS,
                 "mt-1 resize-none",
-                errors.message ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                errors.message ? "border-danger" : "border-border",
               )}
             />
             <div className="mt-1 flex items-start justify-between gap-3">
               <p
-                className={cn("text-[11px]", errors.message ? "text-[#EF4444]" : "text-slate-500")}
+                className={cn("text-[11px]", errors.message ? "text-danger-text" : "text-foreground-muted")}
                 role={errors.message ? "alert" : undefined}
               >
                 {errors.message ?? `At least ${MESSAGE_MIN_LENGTH} characters.`}
               </p>
-              <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+              <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">
                 {message.trim().length}/{MESSAGE_MAX_LENGTH}
               </span>
             </div>
@@ -443,7 +443,7 @@ export function EnquiryComposer({
 
         <div aria-live="polite">
           {feedback && (
-            <p className="text-xs rounded-lg px-3 py-2 bg-[#FEF2F2] text-[#B91C1C]" role="alert">
+            <p className="text-xs rounded-lg px-3 py-2 bg-danger-soft text-danger-text" role="alert">
               {feedback}
             </p>
           )}
@@ -454,7 +454,7 @@ export function EnquiryComposer({
             <Send size={13} className="mr-1.5" />
             Send enquiry
           </Button>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-foreground-muted">
             Saving writes one enquiry, one customer row for this business and the first
             message.
           </p>

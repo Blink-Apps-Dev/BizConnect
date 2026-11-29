@@ -88,6 +88,7 @@ export type Persona = {
 };
 
 export type ViewId =
+  | "pulse"
   | "feed"
   | "inbox"
   | "leads"
@@ -95,6 +96,7 @@ export type ViewId =
   | "activity"
   | "knowledge"
   | "finance"
+  | "finance-ai"
   | "social"
   | "marketplace"
   | "ai"
@@ -102,6 +104,25 @@ export type ViewId =
   | "business"
   | "orgs"
   | "profile";
+
+export const BG_THEMES: Record<ViewId, string> = {
+  pulse: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.1), transparent 58%)",
+  feed: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  inbox: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  leads: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  customers: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  activity: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  knowledge: "radial-gradient(circle at top left, rgba(16, 185, 129, 0.07), transparent 55%)",
+  finance: "radial-gradient(circle at top left, rgba(16, 185, 129, 0.07), transparent 55%)",
+  "finance-ai": "radial-gradient(circle at top left, rgba(16, 185, 129, 0.07), transparent 55%)",
+  social: "radial-gradient(circle at top left, rgba(251, 191, 36, 0.07), transparent 55%)",
+  marketplace: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  ai: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  chat: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  business: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  orgs: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+  profile: "radial-gradient(circle at top left, rgba(99, 102, 241, 0.08), transparent 55%)",
+};
 
 export type CallRecord = {
   id: string;
@@ -113,27 +134,6 @@ export type CallRecord = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Background themes per tab                                           */
-/* ------------------------------------------------------------------ */
-
-export const BG_THEMES: Record<ViewId, string> = {
-  feed: "radial-gradient(ellipse at 20% 10%, rgba(79,70,229,0.14) 0%, transparent 55%), radial-gradient(ellipse at 80% 0%, rgba(16,185,129,0.10) 0%, transparent 50%), radial-gradient(ellipse at 50% 100%, rgba(37,99,235,0.12) 0%, transparent 55%)",
-  inbox: "radial-gradient(ellipse at 25% 15%, rgba(14,165,233,0.14) 0%, transparent 55%), radial-gradient(ellipse at 75% 20%, rgba(79,70,229,0.12) 0%, transparent 50%), radial-gradient(ellipse at 55% 100%, rgba(16,185,129,0.10) 0%, transparent 55%)",
-  leads: "radial-gradient(ellipse at 30% 12%, rgba(245,158,11,0.13) 0%, transparent 55%), radial-gradient(ellipse at 72% 25%, rgba(79,70,229,0.11) 0%, transparent 50%), radial-gradient(ellipse at 45% 100%, rgba(16,185,129,0.10) 0%, transparent 55%)",
-  customers: "radial-gradient(ellipse at 22% 18%, rgba(16,185,129,0.13) 0%, transparent 55%), radial-gradient(ellipse at 78% 12%, rgba(14,165,233,0.11) 0%, transparent 50%), radial-gradient(ellipse at 50% 95%, rgba(79,70,229,0.10) 0%, transparent 55%)",
-  activity: "radial-gradient(ellipse at 35% 15%, rgba(124,58,237,0.12) 0%, transparent 55%), radial-gradient(ellipse at 70% 30%, rgba(14,165,233,0.11) 0%, transparent 50%), radial-gradient(ellipse at 50% 100%, rgba(245,158,11,0.09) 0%, transparent 55%)",
-  knowledge: "radial-gradient(ellipse at 30% 10%, rgba(16,185,129,0.12) 0%, transparent 55%), radial-gradient(ellipse at 75% 25%, rgba(79,70,229,0.11) 0%, transparent 50%), radial-gradient(ellipse at 45% 100%, rgba(14,165,233,0.09) 0%, transparent 55%)",
-  finance: "radial-gradient(ellipse at 28% 12%, rgba(5,150,105,0.13) 0%, transparent 55%), radial-gradient(ellipse at 76% 22%, rgba(79,70,229,0.11) 0%, transparent 50%), radial-gradient(ellipse at 45% 95%, rgba(245,158,11,0.10) 0%, transparent 55%)",
-  social: "radial-gradient(ellipse at 28% 14%, rgba(124,58,237,0.13) 0%, transparent 55%), radial-gradient(ellipse at 78% 18%, rgba(14,165,233,0.11) 0%, transparent 50%), radial-gradient(ellipse at 40% 95%, rgba(236,72,153,0.09) 0%, transparent 55%)",
-  marketplace: "radial-gradient(ellipse at 30% 20%, rgba(16,185,129,0.14) 0%, transparent 55%), radial-gradient(ellipse at 70% 80%, rgba(79,70,229,0.10) 0%, transparent 50%), radial-gradient(ellipse at 10% 90%, rgba(37,99,235,0.10) 0%, transparent 55%)",
-  ai: "radial-gradient(ellipse at 50% 20%, rgba(124,58,237,0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(79,70,229,0.12) 0%, transparent 50%), radial-gradient(ellipse at 80% 60%, rgba(217,70,239,0.10) 0%, transparent 55%)",
-  chat: "radial-gradient(ellipse at 60% 10%, rgba(14,165,233,0.12) 0%, transparent 55%), radial-gradient(ellipse at 30% 70%, rgba(79,70,229,0.10) 0%, transparent 50%), radial-gradient(ellipse at 80% 90%, rgba(16,185,129,0.08) 0%, transparent 55%)",
-  business: "radial-gradient(ellipse at 35% 12%, rgba(79,70,229,0.12) 0%, transparent 55%), radial-gradient(ellipse at 75% 30%, rgba(16,185,129,0.10) 0%, transparent 50%), radial-gradient(ellipse at 20% 90%, rgba(124,58,237,0.09) 0%, transparent 55%)",
-  orgs: "radial-gradient(ellipse at 40% 15%, rgba(245,158,11,0.12) 0%, transparent 55%), radial-gradient(ellipse at 70% 75%, rgba(79,70,229,0.10) 0%, transparent 50%), radial-gradient(ellipse at 20% 85%, rgba(16,185,129,0.10) 0%, transparent 55%)",
-  profile: "radial-gradient(ellipse at 50% 30%, rgba(79,70,229,0.12) 0%, transparent 55%), radial-gradient(ellipse at 80% 70%, rgba(124,58,237,0.10) 0%, transparent 50%), radial-gradient(ellipse at 20% 80%, rgba(16,185,129,0.08) 0%, transparent 55%)",
-};
-
-/* ------------------------------------------------------------------ */
 /* Persistence                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -141,6 +141,7 @@ const STORAGE_KEY = "bizconnect.state.v1";
 
 type PersistedState = {
   currentPersonaId: string;
+  displayName: string | null;
   onboardingDone: boolean;
   answers: OnboardingAnswers;
   tier: Tier;
@@ -177,7 +178,7 @@ export const PERSONAS: Persona[] = [
     roleLabel: "Small Business Owner",
     role: "Small Business / Retail",
     avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&h=120&fit=crop&crop=face&q=80",
-    color: "bg-[#EEF2FF]",
+    color: "bg-accent-soft",
   },
   {
     id: "sam-founder",
@@ -186,7 +187,7 @@ export const PERSONAS: Persona[] = [
     roleLabel: "Startup Founder",
     role: "Startup Founder",
     avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&h=120&fit=crop&crop=face&q=80",
-    color: "bg-[#ECFDF5]",
+    color: "bg-success-soft",
   },
   {
     id: "maya-dev",
@@ -195,7 +196,7 @@ export const PERSONAS: Persona[] = [
     roleLabel: "App Developer",
     role: "App Developer",
     avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120&h=120&fit=crop&crop=face&q=80",
-    color: "bg-[#F5F3FF]",
+    color: "bg-accent-soft",
   },
   {
     id: "guest-explorer",
@@ -204,7 +205,7 @@ export const PERSONAS: Persona[] = [
     roleLabel: "Explorer",
     role: "Explorer",
     avatar: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=120&h=120&fit=crop&crop=face&q=80",
-    color: "bg-[#F1F5F9]",
+    color: "bg-surface-raised",
   },
 ];
 
@@ -216,7 +217,7 @@ export const STORE_PERSONAS: Persona[] = [
     roleLabel: "Store Page · Apparel",
     role: "Small Business / Retail",
     avatar: "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=120&h=120&fit=crop&crop=face&q=80",
-    color: "bg-[#FFF1F2]",
+    color: "bg-danger-soft",
   },
   {
     id: "store-works",
@@ -225,7 +226,7 @@ export const STORE_PERSONAS: Persona[] = [
     roleLabel: "Store Page · Dev Shop",
     role: "App Developer",
     avatar: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=120&h=120&fit=crop&crop=face&q=80",
-    color: "bg-[#F5F3FF]",
+    color: "bg-accent-soft",
   },
 ];
 
@@ -263,12 +264,14 @@ type AppState = {
   addMarketplaceItemToCart: (item: MarketplaceItem) => void;
   removeMarketplaceCartLine: (lineId: string) => void;
   setAnswers: (a: OnboardingAnswers) => void;
+  setDisplayName: (name: string) => void;
   completeOnboarding: (
     a: OnboardingAnswers,
     opts?: {
       hours?: StoreHours;
       customRole?: string;
       accountMode?: AccountMode;
+      displayName?: string;
     }
   ) => void;
   reOpenOnboarding: () => void;
@@ -301,9 +304,10 @@ const AppContext = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currentPersona, setCurrentPersona] = useState<Persona>(PERSONAS[0]);
+  const [displayName, setDisplayNameState] = useState<string | null>(null);
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [answers, setAnswersState] = useState<OnboardingAnswers>(EMPTY_ANSWERS);
-  const [activeView, setActiveView] = useState<ViewId>("feed");
+  const [activeView, setActiveView] = useState<ViewId>("pulse");
   const [searchQuery, setSearchQuery] = useState("");
   const [shopBotEnabled, setShopBotEnabled] = useState(true);
   const [tier, setTier] = useState<Tier>("free");
@@ -355,6 +359,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (s.switchedStoreId !== undefined && s.switchedStoreId !== null) setSwitchedStoreId(s.switchedStoreId);
         if (s.activeRole) setActiveRole(s.activeRole);
         if (typeof s.customRoleLabel === "string") setCustomRoleLabel(s.customRoleLabel);
+        if (typeof s.displayName === "string" && s.displayName.trim()) {
+          const name = s.displayName.trim().slice(0, 60);
+          setDisplayNameState(name);
+          setCurrentPersona((persona) => ({ ...persona, name }));
+        }
         if (s.storeHours) setStoreHoursState(s.storeHours);
         const community = normaliseCommunityRecords(s);
         setFeedComments(community.feedComments);
@@ -373,6 +382,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!hydratedRef.current) return;
     const s: PersistedState = {
       currentPersonaId: currentPersona.id,
+      displayName,
       onboardingDone,
       answers,
       tier,
@@ -394,6 +404,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [
     currentPersona,
+    displayName,
     onboardingDone,
     answers,
     tier,
@@ -416,6 +427,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         hours?: StoreHours;
         customRole?: string;
         accountMode?: AccountMode;
+        displayName?: string;
       }
     ) => {
       setAnswersState(a);
@@ -423,9 +435,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (opts?.customRole) setCustomRoleLabel(opts.customRole);
       if (opts?.hours) setStoreHoursState(opts.hours);
       const match = PERSONAS.find((x) => x.role === a.role);
-      if (match) setCurrentPersona(match);
+      if (match) {
+        const name = opts?.displayName?.trim().slice(0, 60);
+        setCurrentPersona(name ? { ...match, name } : match);
+        setDisplayNameState(name || null);
+      }
       if (opts?.accountMode) setAccountMode(opts.accountMode);
       setOnboardingDone(true);
+      setActiveView("pulse");
     },
     [setActiveRole]
   );
@@ -460,6 +477,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       /* ignore */
     }
     setCurrentPersona(PERSONAS[0]);
+    setDisplayNameState(null);
     setOnboardingDone(false);
     setAnswersState(EMPTY_ANSWERS);
     setActiveView("feed");
@@ -565,6 +583,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [communityScopeId]
   );
 
+  const setDisplayName = useCallback((value: string) => {
+    const name = value.trim().slice(0, 60);
+    setDisplayNameState(name || null);
+    setCurrentPersona((persona) => ({
+      ...persona,
+      name: name || PERSONAS.find((entry) => entry.id === persona.id)?.name || persona.name,
+    }));
+  }, []);
+
   const value = useMemo<AppState>(
     () => ({
       currentPersona,
@@ -593,6 +620,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addMarketplaceItemToCart,
       removeMarketplaceCartLine,
       setAnswers: setAnswersState,
+      setDisplayName,
       completeOnboarding,
       reOpenOnboarding: () => setOnboardingDone(false),
       setActiveView,
@@ -649,6 +677,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeStorePersona,
       authOpen,
       completeOnboarding,
+      setDisplayName,
       switchPersona,
       switchStoreAccount,
     ],

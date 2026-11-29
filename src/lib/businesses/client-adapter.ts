@@ -40,14 +40,27 @@ export const CREATE_BUSINESS_ARGS = ["p_name", "p_category", "p_description"] as
 export function asBusinessStore(client: SupabaseClient): BusinessStore {
   return {
     async listOwned(userId) {
-      const { data, error } = await client
-        .from("business_memberships")
-        .select(OWNED_BUSINESS_COLUMNS)
-        .eq("user_id", userId)
-        .eq("role", "owner")
-        .eq("status", "active")
-        .order("created_at", { ascending: true });
-      return { data: data ?? null, error };
+      const memberships: unknown[] = [];
+      const pageSize = 200;
+      let offset = 0;
+      for (;;) {
+        const { data, error, count } = await client
+          .from("business_memberships")
+          .select(OWNED_BUSINESS_COLUMNS, { count: "exact" })
+          .eq("user_id", userId)
+          .eq("role", "owner")
+          .eq("status", "active")
+          .order("created_at", { ascending: true })
+          .order("business_id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) return { data: null, error };
+        const page = data ?? [];
+        memberships.push(...page);
+        offset += page.length;
+        if (page.length < pageSize) break;
+        if (typeof count === "number" && offset >= count) break;
+      }
+      return { data: memberships, error: null };
     },
 
     async create(input) {

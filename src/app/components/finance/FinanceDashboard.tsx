@@ -24,7 +24,7 @@
  * never a different set of numbers.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { RefreshCw, Scale } from "lucide-react";
 import {
   Button,
@@ -89,30 +89,29 @@ export interface FinanceDashboardProps {
 function SubHead({ title, note }: { title: string; note: string }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-2 min-w-0">
-      <h3 className="text-sm font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
-        {title}
-      </h3>
-      <p className="text-[11px] text-slate-500 min-w-0">{note}</p>
+      <h3 className="font-display text-sm font-bold text-foreground-primary">{title}</h3>
+      <p className="max-w-xl text-[11px] leading-relaxed text-foreground-muted min-w-0">{note}</p>
     </div>
   );
 }
 
 function chip(active: boolean): string {
   return cn(
-    "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+    "shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
     active
-      ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
-      : "border-[#E2E8F0] bg-white text-slate-600 hover:border-[#CBD5E1]",
+      ? "border-accent bg-accent text-white"
+      : "border-border bg-surface-sunken text-foreground-secondary hover:border-border-strong hover:text-foreground-primary",
   );
 }
 
-function PeriodPicker({
+export function PeriodPicker({
   choice,
   onChoice,
   today,
   currencies,
   onRefresh,
   loading,
+  demonstration,
 }: {
   choice: FinancePeriodChoice;
   onChoice: (next: FinancePeriodChoice) => void;
@@ -120,8 +119,11 @@ function PeriodPicker({
   currencies: readonly string[];
   onRefresh: () => void;
   loading: boolean;
+  demonstration: boolean;
 }) {
   const custom = choice.preset === CUSTOM_PERIOD;
+  const refreshNoteId = useId();
+  const refreshDisabled = loading || demonstration;
   return (
     <Card className="p-4 space-y-3 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -142,10 +144,23 @@ function PeriodPicker({
             </button>
           ))}
         </div>
-        <Button variant="ghost" size="xs" onClick={onRefresh} disabled={loading}>
-          <RefreshCw size={13} className={cn("mr-1", loading && "animate-spin")} />
-          {loading ? "Loading" : "Refresh"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={onRefresh}
+            disabled={refreshDisabled}
+            aria-describedby={demonstration ? refreshNoteId : undefined}
+          >
+            <RefreshCw size={13} className={cn("mr-1", loading && "animate-spin")} />
+            {loading ? "Loading" : "Refresh"}
+          </Button>
+          {demonstration && (
+            <p id={refreshNoteId} className="text-[11px] text-foreground-muted">
+              Demonstration figures rebuild from the selected day and browser records; there is no remote report to refresh.
+            </p>
+          )}
+        </div>
       </div>
 
       {custom && (
@@ -198,7 +213,7 @@ function PeriodPicker({
             ))}
           </div>
         )}
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-foreground-muted">
           {currencies.length > 1
             ? "Picking a currency changes which figures lead the page. Amounts are still reported per currency and never added together."
             : "The period changes which records are counted. Comparisons use the window of the same length immediately before it."}
@@ -222,17 +237,17 @@ function EmptyPeriod({
   return (
     <Card className="p-6 max-w-2xl">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-          <Scale size={18} className="text-slate-500" />
+        <div className="w-10 h-10 rounded-xl bg-surface-raised flex items-center justify-center shrink-0">
+          <Scale size={18} className="text-foreground-muted" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
-            Nothing was recorded in {period.label.toLowerCase()}
+          <h3 className="text-base font-bold text-foreground-primary font-display">
+            No usable record falls inside {period.label.toLowerCase()}
           </h3>
-          <p className="text-sm text-slate-600 mt-1.5">
+          <p className="text-sm text-foreground-secondary mt-1.5">
             {demonstration
-              ? "The demonstration dataset has sales and expenses, so a wider window will show figures."
-              : "This business has ledger rows, just none inside this window. Only records you have entered count as revenue — a converted lead is not a sale."}
+              ? "The demonstration dataset has no usable sale or expense inside this window. A wider window may show its labelled example figures."
+              : "The stored report returned no usable sale or expense inside this window; it does not prove that the ledger itself is empty. Only recorded money counts as revenue — a converted lead is not a sale."}
           </p>
           <div className="mt-4 flex flex-wrap gap-1.5">
             {(["90d", "12m", "all"] as const).map((preset) => (
@@ -269,7 +284,7 @@ function BestPerformers({
           title="Best-performing items"
           note={`for ${periodLabel}`}
         />
-        <p className="text-sm text-slate-600 mt-3">
+        <p className="text-sm text-foreground-secondary mt-3">
           No recorded sale in {currency} names a catalogue item in this period, so
           there is nothing to rank. Ranking needs recorded sales, not enquiries.
         </p>
@@ -277,7 +292,7 @@ function BestPerformers({
     );
   }
   return (
-    <Card className="p-5 min-w-0">
+    <Card className="p-4 min-w-0">
       <SubHead
         title="Best-performing items"
         note={`ranked by recorded revenue in ${periodLabel}, not by enquiries or lead estimates`}
@@ -286,25 +301,25 @@ function BestPerformers({
         {leaders.map((row, index) => (
           <li
             key={`${row.productId ?? row.label}`}
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E8F0] px-3 py-2.5"
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2.5"
           >
-            <span className="w-6 h-6 rounded-lg bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-bold flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-lg bg-accent-soft text-accent-text text-[11px] font-bold flex items-center justify-center shrink-0">
               {index + 1}
             </span>
-            <span className="text-sm font-semibold text-[#0F172A] min-w-0 flex-1">
+            <span className="text-sm font-semibold text-foreground-primary min-w-0 flex-1">
               {row.label}
             </span>
-            <span className="text-sm font-bold text-[#0F172A] tabular-nums">
+            <span className="text-sm font-bold text-foreground-primary tabular-nums">
               {formatAmount(row.revenueMinorUnits, row.currency)}
             </span>
-            <span className="text-[11px] text-slate-500 tabular-nums">
+            <span className="text-[11px] text-foreground-muted tabular-nums">
               {row.saleCount} recorded sale{row.saleCount === 1 ? "" : "s"} ·{" "}
               {currency}
             </span>
           </li>
         ))}
       </ol>
-      <p className="text-[11px] text-slate-500 mt-3">
+      <p className="text-[11px] text-foreground-muted mt-3">
         Share of period revenue is computed as integer basis points over recorded
         sales only.
       </p>
@@ -326,7 +341,7 @@ function GroupSection({
       <GroupMetrics group={group} periodLabel={periodLabel} />
       {primary && (
         <>
-          <Card className="p-5 min-w-0">
+          <Card className="p-4 min-w-0">
             <SubHead
               title="Recorded revenue, expenses and net profit by month"
               note={`only months inside ${periodLabel} · ${group.currency}`}
@@ -337,7 +352,7 @@ function GroupSection({
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
-            <Card className="p-5 min-w-0">
+            <Card className="p-4 min-w-0">
               <SubHead
                 title="Recorded revenue by item"
                 note={`${periodLabel} · ${group.currency}`}
@@ -358,7 +373,7 @@ function GroupSection({
               </div>
             </Card>
 
-            <Card className="p-5 min-w-0">
+            <Card className="p-4 min-w-0">
               <SubHead
                 title="Recorded expenses by category"
                 note={`${periodLabel} · ${group.currency}`}
@@ -414,14 +429,18 @@ export function FinanceDashboard({
       <SectionTitle
         eyebrow="Financial Intelligence"
         title={businessName}
-        subtitle="Every figure below comes from records in the ledger for the chosen period. Enquiries and lead estimates are never counted as revenue, and nothing here is sent anywhere."
+        subtitle={
+          demonstration
+            ? "Every figure below comes from the labelled demonstration dataset and browser-added example records for the chosen period, never from the stored ledger. Enquiries and lead estimates are not revenue, and nothing is sent anywhere."
+            : "Every figure below comes from this business's stored ledger records for the chosen period. Enquiries and lead estimates are never counted as revenue, and nothing here is sent anywhere."
+        }
         action={
           <span
             className={cn(
               "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
               demonstration
-                ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                : "border-[#E2E8F0] bg-white text-slate-600",
+                ? "border-warning-border bg-warning-soft text-warning-text"
+                : "border-border bg-surface text-foreground-secondary",
             )}
           >
             {demonstration ? DEMO_MODE_PILL : "Stored records"}
@@ -436,6 +455,7 @@ export function FinanceDashboard({
         currencies={report.currencies}
         onRefresh={onRefresh}
         loading={loading}
+        demonstration={demonstration}
       />
 
       {primary === null ? (
@@ -489,7 +509,7 @@ export function FinanceDashboard({
         </div>
       </div>
 
-      <Card className="p-5 min-w-0">
+      <Card className="p-4 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SubHead
             title={demonstration ? "Add a demonstration record" : "Record a sale or expense"}

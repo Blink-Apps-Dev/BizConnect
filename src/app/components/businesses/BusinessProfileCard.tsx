@@ -55,19 +55,19 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="text-xs font-semibold text-[#334155]">
+      <label htmlFor={htmlFor} className="text-xs font-semibold text-foreground-secondary">
         {label}
       </label>
       <div className="mt-1">{children}</div>
       <div className="mt-1 flex items-start justify-between gap-3">
         <p
-          className={cn("text-[11px]", error ? "text-[#EF4444]" : "text-slate-500")}
+          className={cn("text-[11px]", error ? "text-danger-text" : "text-foreground-muted")}
           role={error ? "alert" : undefined}
         >
           {error ?? hint ?? ""}
         </p>
         {counter && (
-          <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{counter}</span>
+          <span className="text-[11px] text-foreground-muted tabular-nums shrink-0">{counter}</span>
         )}
       </div>
     </div>
@@ -197,14 +197,14 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
     <Card className="p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-            <Shield size={19} className="text-[#4F46E5]" />
+          <div className="w-12 h-12 rounded-2xl bg-accent-soft flex items-center justify-center shrink-0">
+            <Shield size={19} className="text-accent-text" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] truncate">
+            <h2 className="text-lg font-bold text-foreground-primary font-display truncate">
               {business.name}
             </h2>
-            <p className="text-sm text-slate-500 truncate">
+            <p className="text-sm text-foreground-muted truncate">
               {business.handle ? `@${business.handle}` : "Handle pending"}
             </p>
           </div>
@@ -224,7 +224,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
 
       {notice && !editing && (
         <p
-          className="mt-4 text-xs rounded-lg px-3 py-2 bg-[#ECFDF5] text-[#047857] flex items-center gap-1.5"
+          className="mt-4 text-xs rounded-lg px-3 py-2 bg-success-soft text-success-text flex items-center gap-1.5"
           role="status"
         >
           <Check size={13} />
@@ -235,40 +235,40 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
       {!editing ? (
         <>
           <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="rounded-xl bg-surface-raised border border-border px-3 py-2.5">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
                 Category
               </dt>
-              <dd className="text-sm text-[#0F172A] mt-0.5">{business.category || "General"}</dd>
+              <dd className="text-sm text-foreground-primary mt-0.5">{business.category || "General"}</dd>
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="rounded-xl bg-surface-raised border border-border px-3 py-2.5">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
                 Status
               </dt>
-              <dd className="text-sm text-[#0F172A] mt-0.5 capitalize">{business.status}</dd>
+              <dd className="text-sm text-foreground-primary mt-0.5 capitalize">{business.status}</dd>
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="rounded-xl bg-surface-raised border border-border px-3 py-2.5">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
                 Location
               </dt>
-              <dd className="text-sm text-[#0F172A] mt-0.5 flex items-start gap-1.5">
-                <MapPin size={13} className="text-slate-400 mt-0.5 shrink-0" />
+              <dd className="text-sm text-foreground-primary mt-0.5 flex items-start gap-1.5">
+                <MapPin size={13} className="text-foreground-muted mt-0.5 shrink-0" />
                 {location || `Not set · ${business.countryCode}`}
               </dd>
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-              <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="rounded-xl bg-surface-raised border border-border px-3 py-2.5">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
                 Currency
               </dt>
-              <dd className="text-sm text-[#0F172A] mt-0.5">{business.currency}</dd>
+              <dd className="text-sm text-foreground-primary mt-0.5">{business.currency}</dd>
             </div>
             {created && (
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 sm:col-span-2">
-                <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="rounded-xl bg-surface-raised border border-border px-3 py-2.5 sm:col-span-2">
+                <dt className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
                   Created
                 </dt>
-                <dd className="text-sm text-[#0F172A] mt-0.5 flex items-center gap-1.5">
-                  <Clock size={13} className="text-slate-400" />
+                <dd className="text-sm text-foreground-primary mt-0.5 flex items-center gap-1.5">
+                  <Clock size={13} className="text-foreground-muted" />
                   {created}
                 </dd>
               </div>
@@ -276,16 +276,16 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
           </dl>
 
           <div className="mt-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground-muted">
               Description
             </p>
-            <p className="text-sm text-slate-600 leading-relaxed mt-1">
+            <p className="text-sm text-foreground-secondary leading-relaxed mt-1">
               {business.description || "No description yet."}
             </p>
           </div>
 
           {!canEdit && (
-            <p className="mt-5 text-[11px] text-slate-500">
+            <p className="mt-5 text-[11px] text-foreground-muted">
               Your role on this business is {business.role}. Only an owner or admin can
               change its details.
             </p>
@@ -316,7 +316,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
                 disabled={saving}
                 className={cn(
                   INPUT_CLASS,
-                  errors.name ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                  errors.name ? "border-danger" : "border-border",
                 )}
               />
             </Field>
@@ -340,7 +340,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
                 className={cn(
                   INPUT_CLASS,
                   "appearance-none",
-                  errors.category ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                  errors.category ? "border-danger" : "border-border",
                 )}
               >
                 {BUSINESS_CATEGORIES.map((option) => (
@@ -374,7 +374,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
               className={cn(
                 INPUT_CLASS,
                 "resize-none",
-                errors.description ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                errors.description ? "border-danger" : "border-border",
               )}
             />
           </Field>
@@ -399,7 +399,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
                 maxLength={CITY_MAX}
                 aria-invalid={errors.city ? true : undefined}
                 disabled={saving}
-                className={cn(INPUT_CLASS, errors.city ? "border-[#EF4444]" : "border-[#E2E8F0]")}
+                className={cn(INPUT_CLASS, errors.city ? "border-danger" : "border-border")}
               />
             </Field>
 
@@ -422,7 +422,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
                 maxLength={REGION_MAX}
                 aria-invalid={errors.region ? true : undefined}
                 disabled={saving}
-                className={cn(INPUT_CLASS, errors.region ? "border-[#EF4444]" : "border-[#E2E8F0]")}
+                className={cn(INPUT_CLASS, errors.region ? "border-danger" : "border-border")}
               />
             </Field>
 
@@ -439,7 +439,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
                 className={cn(
                   INPUT_CLASS,
                   "appearance-none",
-                  errors.countryCode ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                  errors.countryCode ? "border-danger" : "border-border",
                 )}
               >
                 {countryOptions.map((option) => (
@@ -468,7 +468,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
                 className={cn(
                   INPUT_CLASS,
                   "appearance-none",
-                  errors.currency ? "border-[#EF4444]" : "border-[#E2E8F0]",
+                  errors.currency ? "border-danger" : "border-border",
                 )}
               >
                 {currencyOptions.map((option) => (
@@ -482,7 +482,7 @@ export function BusinessProfileCard({ business, onSaved }: Props) {
 
           <div aria-live="polite">
             {feedback && (
-              <p className="text-xs rounded-lg px-3 py-2 bg-[#FEF2F2] text-[#B91C1C]" role="alert">
+              <p className="text-xs rounded-lg px-3 py-2 bg-danger-soft text-danger-text" role="alert">
                 {feedback}
               </p>
             )}

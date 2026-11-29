@@ -39,19 +39,19 @@ function Metric({
   tone?: "neutral" | "positive" | "negative";
 }) {
   return (
-    <Card className="p-4 min-w-0">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
+    <Card className="p-3 min-w-0">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-foreground-muted">{label}</p>
       <p
         className={cn(
-          "text-lg font-bold tabular-nums mt-1 break-words",
-          tone === "positive" && "text-[#047857]",
-          tone === "negative" && "text-[#BE123C]",
-          tone === "neutral" && "text-[#0F172A]",
+          "mt-1 break-words text-base font-bold leading-tight tabular-nums",
+          tone === "positive" && "text-success-text",
+          tone === "negative" && "text-danger-text",
+          tone === "neutral" && "text-foreground-primary",
         )}
       >
         {value}
       </p>
-      {note && <p className="text-[11px] text-slate-500 mt-1 leading-snug">{note}</p>}
+      {note && <p className="text-[11px] text-foreground-muted mt-1 leading-snug">{note}</p>}
     </Card>
   );
 }
@@ -66,14 +66,14 @@ export function ComparisonNote({
 }) {
   if (!comparison.available) {
     return (
-      <p className="text-[11px] text-slate-500 leading-snug">
+      <p className="text-[11px] text-foreground-muted leading-snug">
         {comparison.reason}
       </p>
     );
   }
 
   return (
-    <div className="text-[11px] text-slate-600 leading-snug space-y-0.5">
+    <div className="text-[11px] text-foreground-secondary leading-snug space-y-0.5">
       <p>
         Against {comparison.previousLabel}: recorded sales{" "}
         <span className="font-semibold tabular-nums">
@@ -85,7 +85,7 @@ export function ComparisonNote({
         </span>
         .
       </p>
-      <p className="text-slate-400">
+      <p className="text-foreground-muted">
         Previous window held {formatAmount(comparison.previousRevenueMinorUnits, currency)} of sales and{" "}
         {formatAmount(comparison.previousExpenseMinorUnits, currency)} of expenses.
       </p>
@@ -114,13 +114,13 @@ export function GroupMetrics({
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone="indigo">{group.currency}</Pill>
-        <span className="text-[11px] text-slate-500">{periodLabel}</span>
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[11px] text-foreground-muted">{periodLabel}</span>
+        <span className="text-[11px] text-foreground-muted">
           {group.recordCount} record{group.recordCount === 1 ? "" : "s"}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 min-w-0">
+      <div className="grid grid-cols-2 gap-2 min-w-0 sm:grid-cols-3">
         <Metric
           label="Recorded sales"
           value={group.saleCount === 0 ? "no recorded sales" : formatAmount(group.revenueMinorUnits, group.currency)}
@@ -171,11 +171,11 @@ export function MultiCurrencyNotice({
   primaryCurrency: string;
 }) {
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
-      <p className="text-xs font-semibold text-[#92400E]">
+    <div className="rounded-xl border border-warning-border bg-warning-soft px-3.5 py-3">
+      <p className="text-xs font-semibold text-warning-text">
         {currencies.length} currencies in this period: {currencies.join(", ")}
       </p>
-      <p className="text-[11px] text-[#92400E]/90 mt-1 leading-snug">
+      <p className="text-[11px] text-warning-text/90 mt-1 leading-snug">
         Amounts are never added across currencies, so every total below is labelled and{" "}
         {primaryCurrency} is shown first. {currencies.length > 2 && "Scroll the cards for the rest."}
       </p>
@@ -191,24 +191,24 @@ export function MultiCurrencyNotice({
 export function InsightList({ insights }: { insights: readonly FinancialInsight[] }) {
   if (insights.length === 0) {
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-foreground-muted">
         No observation yet. An insight needs at least a recorded sale or expense in this period.
       </p>
     );
   }
 
   return (
-    <ul className="space-y-3 min-w-0">
+    <ul className="min-w-0 space-y-2">
       {insights.map((insight) => (
-        <li key={insight.id} className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <li key={insight.id} className="rounded-xl border border-border-subtle bg-surface-sunken p-3">
           <Pill tone={insight.kind === "observation" ? "emerald" : "violet"}>
             {insight.kind === "observation" ? "Observation" : "Suggestion"}
           </Pill>
-          <p className="text-sm text-[#0F172A] mt-2 leading-snug">{insight.statement}</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-foreground-primary">{insight.statement}</p>
           {insight.evidence.length > 0 && (
-            <ul className="mt-2 space-y-0.5">
+            <ul className="mt-1.5 space-y-0.5">
               {insight.evidence.map((line) => (
-                <li key={line} className="text-[11px] tabular-nums text-slate-500">
+                <li key={line} className="text-[11px] tabular-nums text-foreground-muted">
                   {line}
                 </li>
               ))}
@@ -224,20 +224,21 @@ export function InsightList({ insights }: { insights: readonly FinancialInsight[
 export function RecordList({ records }: { records: readonly FinancialRecord[] }) {
   if (records.length === 0) {
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-foreground-muted">
         Nothing recorded in this period. Recorded sales and expenses appear here as you add them.
       </p>
     );
   }
 
   return (
-    <div className="min-w-0 overflow-x-auto">
-      <table className="w-full text-left border-collapse">
+    <Card className="overflow-hidden">
+      <div className="min-w-0 overflow-x-auto">
+        <table className="w-full text-left border-collapse">
         <caption className="sr-only">
           Recorded sales and expenses in this period, newest day first
         </caption>
         <thead>
-          <tr className="text-[11px] uppercase tracking-wide text-slate-500">
+          <tr className="text-[11px] uppercase tracking-wide text-foreground-muted">
             <th scope="col" className="py-2 pr-3 font-semibold">Day</th>
             <th scope="col" className="py-2 pr-3 font-semibold">Kind</th>
             <th scope="col" className="py-2 pr-3 font-semibold">Record</th>
@@ -247,8 +248,8 @@ export function RecordList({ records }: { records: readonly FinancialRecord[] })
         </thead>
         <tbody>
           {records.map((record) => (
-            <tr key={record.id} className="border-t border-slate-100 align-top">
-              <td className="py-2 pr-3 text-xs whitespace-nowrap text-slate-600">
+            <tr key={record.id} className="border-t border-border-subtle align-top">
+              <td className="py-2 pr-3 text-xs whitespace-nowrap text-foreground-secondary">
                 {formatDay(record.occurredOn)}
               </td>
               <td className="py-2 pr-3">
@@ -256,16 +257,16 @@ export function RecordList({ records }: { records: readonly FinancialRecord[] })
                   {FINANCIAL_KIND_LABELS[record.kind] ?? record.kind}
                 </Pill>
               </td>
-              <td className="py-2 pr-3 text-xs text-[#0F172A] min-w-0">
+              <td className="py-2 pr-3 text-xs text-foreground-primary min-w-0">
                 <span className="font-semibold break-words">{record.title}</span>
                 {record.demonstration && (
-                  <span className="ml-1.5 text-[10px] text-violet-600">({DEMO_MODE_PILL})</span>
+                  <span className="ml-1.5 text-[10px] text-accent-text">({DEMO_MODE_PILL})</span>
                 )}
                 {record.note && (
-                  <span className="block text-[11px] text-slate-500 mt-0.5 break-words">{record.note}</span>
+                  <span className="block text-[11px] text-foreground-muted mt-0.5 break-words">{record.note}</span>
                 )}
               </td>
-              <td className="py-2 pr-3 text-[11px] text-slate-500 min-w-0">
+              <td className="py-2 pr-3 text-[11px] text-foreground-muted min-w-0">
                 {record.kind === "sale" && (
                   <span className="break-words">{record.productName ?? "No catalogue item"}</span>
                 )}
@@ -275,17 +276,18 @@ export function RecordList({ records }: { records: readonly FinancialRecord[] })
                   </span>
                 )}
                 {record.leadId && (
-                  <span className="block text-[11px] text-slate-400">filed against a lead</span>
+                  <span className="block text-[11px] text-foreground-muted">filed against a lead</span>
                 )}
               </td>
-              <td className="py-2 text-right text-xs font-semibold tabular-nums whitespace-nowrap text-[#0F172A]">
+              <td className="py-2 text-right text-xs font-semibold tabular-nums whitespace-nowrap text-foreground-primary">
                 {formatAmount(record.amountMinorUnits, record.currency)}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </Card>
   );
 }
 

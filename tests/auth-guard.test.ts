@@ -1,16 +1,17 @@
 /**
  * M10.2B.3 — session classification, route protection and the sign-in path.
  *
- * Everything here runs with no Next.js runtime, no browser and no Supabase
- * project: the middleware decision is a pure function, and the middleware
- * module itself is asserted structurally (its imports and branches) rather than
- * executed. Session-refresh propagation is covered by the M10.2B.1 suite and by
- * the cookie helper tested below.
+ * Everything here runs with no Supabase project: the middleware decision is a
+ * pure function, local and configuration-failure middleware branches execute
+ * without constructing a provider client, and the remaining middleware wiring
+ * is asserted structurally. Session-refresh propagation is covered by the
+ * M10.2B.1 suite and by the cookie helper tested below.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { NextRequest } from "next/server";
 
 import {
   claimsSubject,
@@ -25,6 +26,7 @@ import {
   decideRouteAccess,
   isProtectedPath,
   isPublicPath,
+  isPublicEnquiryPost,
   normalisePathname,
   readNextParam,
   safeNextPath,
@@ -43,6 +45,7 @@ import {
   type HeaderWriter,
   type CookieWriteStore,
 } from "../src/lib/supabase/cookies";
+import { updateSession } from "../src/lib/supabase/middleware";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const ORIGIN = "https://bizconnect.test";
@@ -77,6 +80,32 @@ function decide(
     search: overrides.search ?? "",
     session: overrides.session ?? "anonymous",
   });
+}
+
+const AUTH_ENV_KEYS = [
+  "AUTH_MODE",
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+] as const;
+
+async function withAuthEnv<T>(
+  values: Partial<Record<(typeof AUTH_ENV_KEYS)[number], string>>,
+  run: () => Promise<T>,
+): Promise<T> {
+  const previous = AUTH_ENV_KEYS.map((key) => [key, process.env[key]] as const);
+  for (const key of AUTH_ENV_KEYS) {
+    const value = values[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  try {
+    return await run();
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 }
 
 function expectRedirect(decision: RouteAccessDecision): string {
@@ -187,6 +216,30 @@ describe("M10.2B.3 route classification", () => {
     ]) {
       assert.equal(isPublicPath(pathname), true, pathname);
       assert.equal(isProtectedPath(pathname), false, pathname);
+    }
+  });
+
+  it("opens only the exact enquiry submission path to anonymous POSTs", () => {
+    for (const pathname of ["/api/enquiries", "/api/enquiries/", "api/enquiries?source=page"]) {
+      assert.equal(isPublicPath(pathname), false, pathname);
+      assert.equal(isPublicEnquiryPost(pathname, "post"), true, pathname);
+      assert.deepEqual(decide({ method: "POST", pathname }), { action: "allow" });
+    }
+
+    for (const pathname of [
+      "/api/enquiries/11111111-1111-1111-1111-111111111111/reply",
+      "/api/enquiries/11111111-1111-1111-1111-111111111111/status",
+      "/api/enquiry",
+      "/api/enquiries-archive",
+      "/api/account",
+    ]) {
+      assert.equal(isPublicEnquiryPost(pathname, "POST"), false, pathname);
+      assert.equal(decide({ method: "POST", pathname }).action, "deny", pathname);
+    }
+
+    for (const method of ["GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+      assert.equal(isPublicEnquiryPost("/api/enquiries", method), false, method);
+      assert.equal(decide({ method, pathname: "/api/enquiries" }).action, "deny", method);
     }
   });
 
@@ -554,6 +607,111 @@ describe("M10.2B.3 refreshed cookies survive a gated response", () => {
 });
 
 /* ------------------------------------------------------------------ */
+/* Middleware configuration fail-safe                                  */
+/* ------------------------------------------------------------------ */
+
+describe("M10.2B.3 middleware configuration fail-safe", () => {
+  it("keeps intentional local mode a network-free pass-through", async () => {
+    await withAuthEnv({ AUTH_MODE: "local" }, async () => {
+      const response = await updateSession(new NextRequest(`${ORIGIN}/`));
+
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("x-middleware-next"), "1");
+      assert.equal(response.headers.get("location"), null);
+      assert.equal(response.headers.get("set-cookie"), null);
+    });
+  });
+
+  it("lets the exact anonymous enquiry POST pass without a session lookup", async () => {
+    await withAuthEnv(SUPABASE_ENV, async () => {
+      const response = await updateSession(
+        new NextRequest(`${ORIGIN}/api/enquiries`, { method: "POST" }),
+      );
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("x-middleware-next"), "1");
+      assert.equal(response.headers.get("location"), null);
+      assert.equal(response.headers.get("set-cookie"), null);
+    });
+  });
+
+  it("keeps other verbs and unrelated APIs behind the session gate", async () => {
+    await withAuthEnv(SUPABASE_ENV, async () => {
+      for (const [pathname, method] of [
+        ["/api/enquiries", "GET"],
+        ["/api/enquiries", "DELETE"],
+        ["/api/account", "POST"],
+        ["/api/enquiries/11111111-1111-1111-1111-111111111111/reply", "POST"],
+      ] as const) {
+        const response = await updateSession(new NextRequest(`${ORIGIN}${pathname}`, { method }));
+        assert.equal(response.status, 401, `${method} ${pathname}`);
+        assert.equal(response.headers.get("x-middleware-next"), null);
+        assert.equal((await response.json()).error.code, "unauthenticated");
+      }
+    });
+  });
+
+  it("returns controlled JSON for APIs when Supabase configuration is incomplete", async () => {
+    await withAuthEnv({ AUTH_MODE: "supabase" }, async () => {
+      for (const pathname of ["/api/account", "/api/enquiries", "/api/me"]) {
+        const response = await updateSession(new NextRequest(`${ORIGIN}${pathname}`));
+        const text = await response.text();
+
+        assert.equal(response.status, 503, pathname);
+        assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
+        assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
+        assert.equal(response.headers.get("set-cookie"), null);
+        assert.deepEqual(JSON.parse(text), {
+          error: {
+            code: "auth_not_configured",
+            message: "BizConnect authentication is not configured for this deployment.",
+          },
+        });
+      }
+    });
+  });
+
+  it("shows an unavailable page instead of a private workspace shell", async () => {
+    await withAuthEnv({ AUTH_MODE: "supabase" }, async () => {
+      const response = await updateSession(new NextRequest(`${ORIGIN}/`));
+      const html = await response.text();
+
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8");
+      assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
+      assert.match(html, /BizConnect is not configured/);
+      assert.match(html, /has not switched to the local demo/);
+      assert.doesNotMatch(html, /Enter BizConnect|id="__next"|NEXT_PUBLIC_SUPABASE/);
+    });
+  });
+
+  it("fails closed for malformed URLs and unsafe keys without echoing their values", async () => {
+    const unsafeKey = "sb_secret_do_not_echo_this_value";
+    const cases = [
+      {
+        NEXT_PUBLIC_SUPABASE_URL: "not-a-url",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: SUPABASE_ENV.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      },
+      {
+        NEXT_PUBLIC_SUPABASE_URL: "https://example-project.supabase.co",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: unsafeKey,
+      },
+    ];
+
+    for (const values of cases) {
+      await withAuthEnv({ AUTH_MODE: "supabase", ...values }, async () => {
+        const response = await updateSession(new NextRequest(`${ORIGIN}/api/account`));
+        const text = await response.text();
+
+        assert.equal(response.status, 503);
+        assert.equal(JSON.parse(text).error.code, "auth_not_configured");
+        assert.ok(!text.includes(unsafeKey));
+        assert.ok(!text.includes("not-a-url"));
+      });
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
 /* Middleware wiring                                                   */
 /* ------------------------------------------------------------------ */
 
@@ -569,13 +727,19 @@ describe("M10.2B.3 middleware wiring", () => {
     assert.match(source, /applySessionCookies/);
   });
 
-  it("returns the local pass-through before building a client", () => {
-    const passThrough = source.indexOf("if (!configured || !config)");
+  it("returns local and public-enquiry pass-throughs before building a client", () => {
+    const local = source.indexOf('if (authMode === "local")');
+    const unavailable = source.indexOf("if (!configured || !config)");
+    const publicEnquiry = source.indexOf("if (isPublicEnquiryPost(");
     const client = source.indexOf("createServerClient(config.url");
 
-    assert.ok(passThrough > 0, "pass-through branch missing");
-    assert.ok(client > 0, "client construction missing");
-    assert.ok(passThrough < client, "local mode must not construct a client");
+    assert.ok(local > 0, "local pass-through branch missing");
+    assert.ok(unavailable > local, "configuration failure must follow the local branch");
+    assert.ok(publicEnquiry > unavailable, "public enquiry bypass must follow configuration validation");
+    assert.ok(client > publicEnquiry, "client construction missing");
+    assert.ok(unavailable < client, "invalid Supabase mode must fail before client construction");
+    assert.match(source.slice(unavailable, publicEnquiry), /auth_not_configured/);
+    assert.match(source.slice(unavailable, publicEnquiry), /request\.nextUrl\.pathname,\s*true,/);
   });
 
   it("never redirects to a hardcoded or external origin", () => {

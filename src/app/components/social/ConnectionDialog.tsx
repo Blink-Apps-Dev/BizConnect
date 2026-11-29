@@ -49,7 +49,7 @@ export function ConnectionDialog({ item, onClose }: ConnectionDialogProps) {
                 id={titleId}
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-base sm:text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] outline-none"
+                className="text-base sm:text-lg font-bold text-foreground-primary font-display outline-none"
               >
                 {item.headline}
               </h2>
@@ -72,19 +72,19 @@ export function ConnectionDialog({ item, onClose }: ConnectionDialogProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <div className="rounded-xl border border-border bg-surface-raised p-4">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground-muted">
               <ListChecks size={12} className="shrink-0" />
               What is missing
             </p>
-            <p className="text-xs leading-relaxed text-slate-700 mt-1.5">{item.detail}</p>
+            <p className="text-xs leading-relaxed text-foreground-secondary mt-1.5">{item.detail}</p>
             <ul className="mt-2.5 space-y-1.5">
               {INTEGRATION_GAPS.map((gap) => (
                 <li
                   key={gap}
-                  className="text-[11px] leading-relaxed text-slate-600 flex gap-1.5"
+                  className="text-[11px] leading-relaxed text-foreground-secondary flex gap-1.5"
                 >
-                  <span className="text-slate-300 shrink-0" aria-hidden="true">
+                  <span className="text-border-strong shrink-0" aria-hidden="true">
                     —
                   </span>
                   <span className="min-w-0">{gap}</span>
@@ -94,7 +94,7 @@ export function ConnectionDialog({ item, onClose }: ConnectionDialogProps) {
           </div>
 
           <div>
-            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground-muted">
               <ShieldCheck size={12} className="shrink-0" />
               What a real connection would enable
             </p>
@@ -102,9 +102,9 @@ export function ConnectionDialog({ item, onClose }: ConnectionDialogProps) {
               {provider.enablementPreview.map((line) => (
                 <li
                   key={line}
-                  className="text-xs leading-relaxed text-slate-700 flex gap-1.5"
+                  className="text-xs leading-relaxed text-foreground-secondary flex gap-1.5"
                 >
-                  <span className="text-[#4F46E5] shrink-0" aria-hidden="true">
+                  <span className="text-accent-text shrink-0" aria-hidden="true">
                     •
                   </span>
                   <span className="min-w-0">{line}</span>
@@ -114,14 +114,14 @@ export function ConnectionDialog({ item, onClose }: ConnectionDialogProps) {
           </div>
 
           <div>
-            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground-muted">
               <KeyRound size={12} className="shrink-0" />
               What {provider.name} requires
             </p>
-            <p className="text-xs leading-relaxed text-slate-700 mt-1.5">
+            <p className="text-xs leading-relaxed text-foreground-secondary mt-1.5">
               {provider.accountRequirement}
             </p>
-            <p className="text-[11px] leading-relaxed text-slate-600 mt-2">
+            <p className="text-[11px] leading-relaxed text-foreground-secondary mt-2">
               BizConnect will never ask for your {provider.name} password. Sign-in
               happens on {provider.name}
               &apos;s own site, and only the permissions you approve there would be
@@ -137,7 +137,7 @@ export function ConnectionDialog({ item, onClose }: ConnectionDialogProps) {
               href={provider.docsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#4F46E5] hover:text-[#4338CA] hover:bg-[#EEF2FF] transition-colors min-w-0"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent-text hover:text-accent-text hover:bg-accent-soft transition-colors min-w-0"
               aria-label={`${provider.name} developer documentation (opens in a new tab)`}
             >
               <span>Read the {provider.name} docs</span>

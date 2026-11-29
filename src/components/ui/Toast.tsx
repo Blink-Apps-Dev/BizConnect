@@ -47,22 +47,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               initial={{ opacity: 0, y: 20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-              className="pointer-events-auto flex items-start gap-3 p-4 rounded-xl glass-panel-glow bg-[#0f1422]/90 border border-white/10 shadow-2xl backdrop-blur-xl"
+              className="pointer-events-auto flex items-start gap-3 p-4 rounded-xl bg-surface/95 border border-border shadow-elevated backdrop-blur-xl"
             >
               <div className="mt-0.5 shrink-0">
-                {toast.type === "success" && <CheckCircle2 className="w-5 h-5 text-emerald-400" />}
-                {toast.type === "warning" && <AlertCircle className="w-5 h-5 text-amber-400" />}
-                {toast.type === "info" && <Info className="w-5 h-5 text-cyan-400" />}
+                {toast.type === "success" && <CheckCircle2 className="w-5 h-5 text-success-text" />}
+                {toast.type === "warning" && <AlertCircle className="w-5 h-5 text-warning-text" />}
+                {toast.type === "info" && <Info className="w-5 h-5 text-info-text" />}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white tracking-wide">{toast.title}</p>
+                <p className="text-sm font-semibold text-foreground-primary tracking-wide">{toast.title}</p>
                 {toast.description && (
-                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{toast.description}</p>
+                  <p className="text-xs text-foreground-muted mt-0.5 leading-relaxed">{toast.description}</p>
                 )}
               </div>
               <button
                 onClick={() => removeToast(toast.id)}
-                className="text-slate-500 hover:text-white transition-colors p-1"
+                className="text-foreground-muted hover:text-foreground-primary transition-colors p-1"
                 aria-label="Close notification"
               >
                 <X className="w-4 h-4" />

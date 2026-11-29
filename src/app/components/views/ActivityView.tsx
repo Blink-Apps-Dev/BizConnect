@@ -19,7 +19,7 @@ import {
   filterActivity,
   type ActivityGroup,
 } from "@/lib/workspace/selectors";
-import { Badge, Card, Pill } from "@/components/ui";
+import { Badge, Button, Card, Pill } from "@/components/ui";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 
 const EVENT_TONES: Partial<Record<ActivityType, "slate" | "indigo" | "amber" | "emerald" | "rose" | "violet">> = {
@@ -61,21 +61,21 @@ function ActivityLine({ event }: { event: ActivityEvent }) {
   };
 
   return (
-    <li className="border-l-2 border-slate-100 pl-3">
+    <li className="border-l-2 border-border-subtle pl-3">
       <div className="flex items-center gap-2 min-w-0">
-        <p className="min-w-0 flex-1 truncate text-xs font-semibold text-[#0F172A]">
+        <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground-primary">
           {event.title}
         </p>
         <Pill tone={EVENT_TONES[event.type] ?? "slate"}>{event.actor}</Pill>
       </div>
-      {event.detail && <p className="mt-0.5 text-[11px] text-slate-500">{event.detail}</p>}
-      <p className="mt-0.5 text-[10px] text-slate-400">{formatRelative(event.at)}</p>
+      {event.detail && <p className="mt-0.5 text-[11px] text-foreground-muted">{event.detail}</p>}
+      <p className="mt-0.5 text-[10px] text-foreground-muted">{formatRelative(event.at)}</p>
       <div className="mt-1 flex flex-wrap gap-2">
         {targets.conversationId && (
           <button
             type="button"
             onClick={() => go("conversation")}
-            className="flex items-center gap-0.5 text-[11px] font-semibold text-[#4F46E5] hover:underline"
+            className="flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[11px] font-semibold text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             Conversation
             <ChevronRight size={11} />
@@ -85,7 +85,7 @@ function ActivityLine({ event }: { event: ActivityEvent }) {
           <button
             type="button"
             onClick={() => go("lead")}
-            className="flex items-center gap-0.5 text-[11px] font-semibold text-[#4F46E5] hover:underline"
+            className="flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[11px] font-semibold text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             Lead
             <ChevronRight size={11} />
@@ -95,7 +95,7 @@ function ActivityLine({ event }: { event: ActivityEvent }) {
           <button
             type="button"
             onClick={() => go("customer")}
-            className="flex items-center gap-0.5 text-[11px] font-semibold text-[#4F46E5] hover:underline"
+            className="flex items-center gap-0.5 rounded-md px-1 py-0.5 text-[11px] font-semibold text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
           >
             Customer
             <ChevronRight size={11} />
@@ -129,19 +129,27 @@ export function ActivityView() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 p-4">
       {notice && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" />
-          <p className="min-w-0 flex-1 text-xs text-amber-800">{notice}</p>
-          <button type="button" onClick={dismissNotice}>
-            <X size={14} className="text-amber-700" />
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-warning-border bg-warning-soft px-3 py-2"
+        >
+          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning-text" />
+          <p className="min-w-0 flex-1 text-xs text-warning-text">{notice}</p>
+          <button
+            type="button"
+            onClick={dismissNotice}
+            aria-label="Dismiss notice"
+            className="rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+          >
+            <X size={14} className="text-warning-text" />
           </button>
         </div>
       )}
 
-      <Card className="p-4 space-y-3">
+      <Card className="p-3 sm:p-4 space-y-3">
         <div className="flex items-center gap-2">
-          <Activity size={18} className="text-[#4F46E5]" />
-          <h1 className="text-base font-bold text-[#0F172A]">Activity centre</h1>
+          <Activity size={18} className="text-accent-text" />
+          <h1 className="text-base font-bold text-foreground-primary">Activity centre</h1>
           <Badge variant="outline" className="ml-auto">
             {plan.name}
           </Badge>
@@ -149,36 +157,52 @@ export function ActivityView() {
 
         <WorkspaceTabs />
 
-        <p className="text-[11px] leading-relaxed text-slate-500">
+        <p className="text-[11px] leading-relaxed text-foreground-muted">
           Every entry is a workspace event that really happened for {state.business.name} — in the
           order it happened. Other businesses' records are never mixed in, and nothing here claims
           a message left BizConnect.
         </p>
 
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search activity"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/25"
+            aria-label="Search activity"
+            placeholder="Search events, people or notes"
+            className="w-full rounded-xl border border-border bg-surface-sunken py-2 pl-9 pr-9 text-xs text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/30"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear activity search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-foreground-muted hover:bg-surface-raised hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div
+          role="group"
+          aria-label="Activity filters"
+          className="flex gap-1 overflow-x-auto pb-0.5"
+        >
           {ACTIVITY_GROUPS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setGroup(item.id)}
-              className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+              aria-pressed={group === item.id}
+              className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 ${
                 group === item.id
-                  ? "bg-[#4F46E5] text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "border-accent bg-accent text-white"
+                  : "border-border bg-surface-sunken text-foreground-secondary hover:border-border-strong hover:text-foreground-primary"
               }`}
             >
               {item.label}
-              <span className="ml-1 opacity-70">{counts[item.id]}</span>
+              <span className="ml-1 tabular-nums opacity-70">{counts[item.id]}</span>
             </button>
           ))}
         </div>
@@ -186,15 +210,39 @@ export function ActivityView() {
 
       {days.length === 0 && (
         <Card className="p-6 text-center">
-          <p className="text-xs text-slate-400">No events match this filter.</p>
+          <Activity size={24} className="mx-auto mb-2 text-border-strong" />
+          <p className="text-xs font-semibold text-foreground-primary">
+            No events match these filters
+          </p>
+          <p className="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-foreground-muted">
+            {query
+              ? "The search is checked against the event title, detail and actor."
+              : "Activity appears here when enquiries, drafts, replies, leads or limits change."}
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-3"
+            onClick={() => {
+              setQuery("");
+              setGroup("all");
+            }}
+          >
+            Reset filters
+          </Button>
         </Card>
       )}
 
       {days.map((bucket) => (
-        <Card key={bucket.label} className="p-4 space-y-3">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-            {bucket.label}
-          </p>
+        <Card key={bucket.label} className="p-3 sm:p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-foreground-muted">
+              {bucket.label}
+            </p>
+            <p className="text-[10px] tabular-nums text-foreground-muted">
+              {bucket.events.length}
+            </p>
+          </div>
           <ol className="space-y-3">
             {bucket.events.map((event) => (
               <ActivityLine key={event.id} event={event} />
@@ -203,7 +251,7 @@ export function ActivityView() {
         </Card>
       ))}
 
-      <p className="pb-4 text-center text-[11px] text-slate-400">
+      <p className="pb-4 text-center text-[11px] text-foreground-muted">
         {events.length} event{events.length === 1 ? "" : "s"} · stored in this browser
       </p>
     </div>

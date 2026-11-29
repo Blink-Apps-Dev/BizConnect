@@ -135,8 +135,8 @@ export function RecordForm({
   return (
     <Card className="p-4 min-w-0">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-bold text-[#0F172A]">Record a transaction</h3>
-        <span className="text-[11px] text-slate-500">
+        <h3 className="text-sm font-bold text-foreground-primary">Record a transaction</h3>
+        <span className="text-[11px] text-foreground-muted">
           {demonstration
             ? "demonstration row — labelled, stored in this browser only, never presented as real income"
             : "written to your business's own ledger, and only an owner, admin or agent can write it"}
@@ -155,10 +155,10 @@ export function RecordForm({
             aria-pressed={kind === option}
             onClick={() => setKind(option)}
             className={cn(
-              "rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors",
+              "shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
               kind === option
-                ? "bg-[#4F46E5] text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                ? "border-accent bg-accent text-white"
+                : "border-border bg-surface-sunken text-foreground-secondary hover:border-border-strong hover:text-foreground-primary",
             )}
           >
             {FINANCIAL_KIND_LABELS[option]}
@@ -239,7 +239,7 @@ export function RecordForm({
                 { value: "", label: "Uncategorised" },
               ]}
             />
-            <p className="text-[11px] text-slate-500 self-end pb-1">
+            <p className="text-[11px] text-foreground-muted self-end pb-1">
               Categories are a fixed list, so “expenses by category” groups the same words
               together instead of charting every spelling.
             </p>
@@ -256,7 +256,7 @@ export function RecordForm({
         />
 
         {errorFor.get("note") && (
-          <p className="text-xs text-[#EF4444]">{errorFor.get("note")}</p>
+          <p className="text-xs text-danger-text">{errorFor.get("note")}</p>
         )}
 
         {feedback && (
@@ -264,7 +264,7 @@ export function RecordForm({
             role="status"
             className={cn(
               "text-xs leading-snug",
-              feedback.tone === "ok" ? "text-[#047857]" : "text-[#BE123C]",
+              feedback.tone === "ok" ? "text-success-text" : "text-danger-text",
             )}
           >
             {feedback.text}
@@ -275,7 +275,7 @@ export function RecordForm({
           <Button type="submit" size="sm" disabled={busy}>
             {busy ? "Recording…" : isSale ? "Record sale" : "Record expense"}
           </Button>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-foreground-muted">
             {demonstration
               ? "Nothing is sent anywhere; this only changes what the demonstration report shows."
               : "One sale per lead, and a date cannot be in the future."}

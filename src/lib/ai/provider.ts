@@ -1,13 +1,39 @@
 import { generateDeterministicReply, type ReplyEngineInput, type ReplyEngineOutput } from "./replyEngine";
 
-/**
- * Provider abstraction.
- *
- * The product ships with a deterministic template provider so demos are
- * reproducible and never invent facts. A real LLM can be connected later by
- * implementing the same interface — the UI, store and approval flow do not
- * change, and drafts remain editable and approval-gated either way.
- */
+export interface CompletionInput {
+  system: string;
+  question: string;
+  json: boolean;
+}
+
+export type ModelTask = "text" | "json" | "vision";
+export type FreeModelPolicy = "free-only" | "configured-paid";
+
+export interface ModelRouteRequest extends CompletionInput {
+  task?: ModelTask;
+  imageDataUrl?: string;
+}
+
+export interface CompletionDiagnostics {
+  task: ModelTask;
+  freeOnly: boolean;
+  attemptedModels: string[];
+  usedFallback: boolean;
+  catalogueStatus: "fresh" | "cached" | "unavailable";
+}
+
+export type CompletionOutcome =
+  | { ok: true; text: string; model: string; diagnostics?: CompletionDiagnostics }
+  | {
+      ok: false;
+      code: "provider_unavailable" | "rate_limited" | "invalid_provider_response" | "no_compatible_model";
+      diagnostics?: CompletionDiagnostics;
+    };
+
+export interface CompletionProvider {
+  complete(input: ModelRouteRequest): Promise<CompletionOutcome>;
+}
+
 export interface ReplyProvider {
   id: string;
   label: string;

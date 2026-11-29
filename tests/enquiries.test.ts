@@ -13,6 +13,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { NextRequest } from "next/server";
 
 import {
   BUSINESS_HANDLE_MAX_LENGTH,
@@ -31,6 +32,7 @@ import {
   isEnquiryId,
   isPipelineStatus,
   normalisePipelineStatus,
+  parseEnquiryListQuery,
   validateContactEmail,
   validateContactName,
   validateContactPhone,
@@ -40,6 +42,7 @@ import {
   validateReplyBody,
   validateReplyInput,
   validateStatusInput,
+  type EnquiryListOptions,
 } from "../src/lib/enquiries/validation";
 import {
   allowedTransitions,
@@ -96,6 +99,8 @@ import {
 } from "../src/lib/enquiries/drafting";
 import { formatMinorUnits } from "../src/lib/catalog/validation";
 import type { AuthClient, AuthErrorLike, AuthUser } from "../src/lib/auth/service";
+import { decideRouteAccess } from "../src/lib/auth/guard";
+import { updateSession } from "../src/lib/supabase/middleware";
 import type { EnquiryItem } from "../src/lib/enquiries/service";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
@@ -222,6 +227,8 @@ class FakeAuthClient implements AuthClient {
 
 class FakeEnquiryStore implements EnquiryStore {
   enquiriesResponse: { data: unknown; error: unknown } = { data: [], error: null };
+  enquiryCount: number | null | undefined = undefined;
+  statusCountsResponse: { data: unknown; error: unknown } | null = null;
   messagesResponse: { data: unknown; error: unknown } = { data: [], error: null };
   leadsResponse: { data: unknown; error: unknown } = { data: [], error: null };
   activityResponse: { data: unknown; error: unknown } = { data: [], error: null };
@@ -240,6 +247,8 @@ class FakeEnquiryStore implements EnquiryStore {
   };
 
   listCalls: string[] = [];
+  listOptions: EnquiryListOptions | null = null;
+  historyEnquiryIds: string[][] = [];
   replyCalls: { enquiryId: string; body: string }[] = [];
   enquiryStatusCalls: { enquiryId: string; status: string }[] = [];
   leadStatusCalls: { leadId: string; status: string }[] = [];
@@ -250,20 +259,38 @@ class FakeEnquiryStore implements EnquiryStore {
     if (this.throwOn === name) throw new Error("network down");
   }
 
-  async listEnquiries(businessId: string) {
+  async listEnquiries(businessId: string, options: EnquiryListOptions) {
     this.maybeThrow("listEnquiries");
+    this.listOptions = options;
     this.listCalls.push(`enquiries:${businessId}`);
-    return this.enquiriesResponse;
+    return {
+      ...this.enquiriesResponse,
+      count: this.enquiryCount === undefined
+        ? (Array.isArray(this.enquiriesResponse.data) ? this.enquiriesResponse.data.length : null)
+        : this.enquiryCount,
+    };
   }
-  async listMessages(businessId: string) {
+  async listStatusCounts(businessId: string) {
+    this.listCalls.push(`counts:${businessId}`);
+    if (this.statusCountsResponse) return this.statusCountsResponse;
+    const counts = { new: 0, in_progress: 0, converted: 0, closed: 0 };
+    for (const enquiry of parseEnquiries(this.enquiriesResponse.data)) {
+      counts[enquiry.status] += 1;
+    }
+    return { data: counts, error: null };
+  }
+  async listMessages(businessId: string, enquiryIds: readonly string[]) {
+    this.historyEnquiryIds.push([...enquiryIds]);
     this.listCalls.push(`messages:${businessId}`);
     return this.messagesResponse;
   }
-  async listLeads(businessId: string) {
+  async listLeads(businessId: string, enquiryIds: readonly string[]) {
+    this.historyEnquiryIds.push([...enquiryIds]);
     this.listCalls.push(`leads:${businessId}`);
     return this.leadsResponse;
   }
-  async listActivity(businessId: string) {
+  async listActivity(businessId: string, enquiryIds: readonly string[]) {
+    this.historyEnquiryIds.push([...enquiryIds]);
     this.listCalls.push(`activity:${businessId}`);
     return this.activityResponse;
   }
@@ -395,6 +422,21 @@ describe("enquiry validation — the pipeline ladder", () => {
     assert.equal(normalisePipelineStatus(42), null);
     assert.equal(isPipelineStatus("closed"), true);
     assert.equal(isPipelineStatus("reopened"), false);
+  });
+
+  it("bounds enquiry list pages and accepts only known stage filters", () => {
+    assert.deepEqual(parseEnquiryListQuery(""), {
+      ok: true,
+      value: { page: 1, pageSize: 50, status: null },
+    });
+    assert.deepEqual(parseEnquiryListQuery("?page=2&pageSize=25&status=in_progress"), {
+      ok: true,
+      value: { page: 2, pageSize: 25, status: "in_progress" },
+    });
+    for (const search of ["page=0", "page=-1", "page=1.5", "pageSize=0", "pageSize=101", "status=paid"]) {
+      assert.equal(parseEnquiryListQuery(search).ok, false, search);
+    }
+    assert.equal(parseEnquiryListQuery(`page=${Number.MAX_SAFE_INTEGER}&pageSize=100`).ok, false);
   });
 
   it("recognises ids as uuids and handles by pattern", () => {
@@ -724,7 +766,64 @@ describe("enquiry service — reads", () => {
     assert.equal(outcome.threads[0]?.messages.length, 2);
     assert.equal(outcome.threads[0]?.lead?.status, "new");
     assert.deepEqual(outcome.counts, { new: 1, in_progress: 0, converted: 0, closed: 0 });
-    assert.equal(store.listCalls.length, 4);
+    assert.equal(store.listCalls.length, 5);
+    assert.deepEqual(store.historyEnquiryIds, [
+      [ENQ_1],
+      [ENQ_1],
+      [ENQ_1, MESSAGE_1, MESSAGE_2, LEAD_1],
+    ]);
+  });
+
+  it("uses authoritative totals and scopes history to the requested page", async () => {
+    const store = new FakeEnquiryStore();
+    store.enquiriesResponse = { data: [enquiryRow()], error: null };
+    store.enquiryCount = 125;
+    store.statusCountsResponse = {
+      data: { new: 100, in_progress: 20, converted: 5, closed: 0 },
+      error: null,
+    };
+    const outcome = await loadPipeline(store, BIZ_A, {
+      page: 2,
+      pageSize: 50,
+      status: "new",
+    });
+    assert.equal(outcome.kind, "ready");
+    if (outcome.kind !== "ready") return;
+    assert.equal(outcome.total, 125);
+    assert.equal(outcome.page, 2);
+    assert.equal(outcome.pageSize, 50);
+    assert.equal(outcome.hasMore, true);
+    assert.deepEqual(store.listOptions, { page: 2, pageSize: 50, status: "new" });
+    assert.deepEqual(store.historyEnquiryIds, [[ENQ_1], [ENQ_1], [ENQ_1]]);
+  });
+
+  it("refuses a page whose exact count or global stage counts are unavailable", async () => {
+    const missingCount = new FakeEnquiryStore();
+    missingCount.enquiriesResponse = { data: [enquiryRow()], error: null };
+    missingCount.enquiryCount = null;
+    const noCount = await loadPipeline(missingCount, BIZ_A);
+    assert.equal(noCount.kind, "unavailable");
+    assert.deepEqual(missingCount.historyEnquiryIds, []);
+
+    const badCounts = new FakeEnquiryStore();
+    badCounts.statusCountsResponse = { data: { new: -1 }, error: null };
+    assert.equal((await loadPipeline(badCounts, BIZ_A)).kind, "unavailable");
+  });
+
+  it("does not request history for an out-of-range page", async () => {
+    const store = new FakeEnquiryStore();
+    store.enquiryCount = 125;
+    const outcome = await loadPipeline(store, BIZ_A, {
+      page: 4,
+      pageSize: 50,
+      status: null,
+    });
+    assert.equal(outcome.kind, "ready");
+    if (outcome.kind !== "ready") return;
+    assert.deepEqual(outcome.threads, []);
+    assert.equal(outcome.total, 125);
+    assert.equal(outcome.hasMore, false);
+    assert.deepEqual(store.historyEnquiryIds, []);
   });
 
   it("sends nothing when the business id is not a uuid", async () => {
@@ -748,6 +847,7 @@ describe("enquiry service — reads", () => {
     assert.equal((await loadPipeline(session, BIZ_A)).kind, "unauthenticated");
 
     const failing = new FakeEnquiryStore();
+    failing.enquiriesResponse = { data: [enquiryRow()], error: null };
     failing.messagesResponse = { data: null, error: { message: "connection closed", code: "08006" } };
     assert.equal((await loadPipeline(failing, BIZ_A)).kind, "unavailable");
 
@@ -967,12 +1067,76 @@ describe("enquiry endpoints — session and configuration", () => {
     assert.equal(replied.status, 401);
     assert.deepEqual(store.replyCalls, []);
 
+    const publicDecision = decideRouteAccess({
+      authMode: "supabase",
+      method: "POST",
+      pathname: "/api/enquiries",
+      session: "anonymous",
+    });
+    assert.deepEqual(publicDecision, { action: "allow" });
+
     const submitted = await handlePublicEnquiry(
       apiRequest("/api/enquiries", "POST", { body: VALID_SUBMISSION }),
       deps(auth, store),
     );
     assert.equal(submitted.status, 201);
     assert.equal(store.submitCalls.length, 1);
+  });
+
+  it("carries an anonymous submission through middleware into the public handler", async () => {
+    const keys = ["AUTH_MODE", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] as const;
+    const previous = keys.map((key) => [key, process.env[key]] as const);
+    Object.assign(process.env, SUPABASE_ENV);
+    try {
+      const store = new FakeEnquiryStore();
+      const request = new NextRequest(`${ORIGIN}/api/enquiries`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify(VALID_SUBMISSION),
+      });
+      const middleware = await updateSession(request);
+      assert.equal(middleware.status, 200);
+      assert.equal(middleware.headers.get("x-middleware-next"), "1");
+      const response = await handlePublicEnquiry(request, deps(new FakeAuthClient(), store));
+      assert.equal(response.status, 201);
+      assert.equal(store.submitCalls.length, 1);
+
+      const malformed = new NextRequest(`${ORIGIN}/api/enquiries`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: "{broken",
+      });
+      assert.equal((await updateSession(malformed)).headers.get("x-middleware-next"), "1");
+      const rejected = await handlePublicEnquiry(malformed, deps(new FakeAuthClient(), store));
+      assert.equal(rejected.status, 400);
+      assert.equal((await bodyOf(rejected)).error.code, "invalid_json");
+      assert.equal(store.submitCalls.length, 1);
+    } finally {
+      for (const [key, value] of previous) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("rejects malformed public JSON after the route gate allows the POST", async () => {
+    const store = new FakeEnquiryStore();
+    const request = apiRequest("/api/enquiries", "POST", { raw: "{broken" });
+
+    assert.deepEqual(
+      decideRouteAccess({
+        authMode: "supabase",
+        method: request.method,
+        pathname: "/api/enquiries",
+        session: "anonymous",
+      }),
+      { action: "allow" },
+    );
+
+    const response = await handlePublicEnquiry(request, deps(new FakeAuthClient(), store));
+    assert.equal(response.status, 400);
+    assert.equal((await bodyOf(response)).error.code, "invalid_json");
+    assert.deepEqual(store.submitCalls, []);
   });
 
   it("answers a broken client factory with a safe 503", async () => {
@@ -1112,9 +1276,37 @@ describe("enquiry endpoints — responses", () => {
     assert.equal(response.status, 200);
     const payload = await bodyOf(response);
     assert.equal(payload.total, 1);
+    assert.equal(payload.page, 1);
+    assert.equal(payload.pageSize, 50);
+    assert.equal(payload.hasMore, false);
     assert.deepEqual(payload.counts, { new: 1, in_progress: 0, converted: 0, closed: 0 });
     assert.equal(payload.threads[0].messages[0].body, "Hello, what would 50 pieces cost?");
     assert.equal(payload.threads[0].enquiry.item.priceMinorUnits, 125050);
+  });
+
+  it("rejects invalid list controls before reading the store", async () => {
+    const store = new FakeEnquiryStore();
+    for (const search of ["page=0", "pageSize=101", "status=paid", "page=9007199254740991&pageSize=100"]) {
+      const response = await handleEnquiries(
+        apiRequest(`/api/businesses/${BIZ_A}/enquiries?${search}`, "GET"),
+        deps(new FakeAuthClient(), store),
+        BIZ_A,
+      );
+      assert.equal(response.status, 400);
+      assert.equal((await bodyOf(response)).error.code, "invalid_request");
+    }
+    assert.deepEqual(store.listCalls, []);
+  });
+
+  it("passes server-side stage and page controls to the service", async () => {
+    const store = new FakeEnquiryStore();
+    const response = await handleEnquiries(
+      apiRequest(`/api/businesses/${BIZ_A}/enquiries?page=2&pageSize=25&status=closed`, "GET"),
+      deps(new FakeAuthClient(), store),
+      BIZ_A,
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(store.listOptions, { page: 2, pageSize: 25, status: "closed" });
   });
 
   it("treats a malformed business id as not found rather than a query", async () => {
@@ -1140,6 +1332,7 @@ describe("enquiry endpoints — responses", () => {
     assert.equal((await bodyOf(empty)).threads.length, 0);
 
     const failing = new FakeEnquiryStore();
+    failing.enquiriesResponse = { data: [enquiryRow()], error: null };
     failing.activityResponse = { data: null, error: { message: "timeout", code: null } };
     const failed = await handleEnquiries(
       apiRequest(`/api/businesses/${BIZ_A}/enquiries`, "GET"),
@@ -1539,31 +1732,75 @@ describe("enquiry client adapter", () => {
     assert.doesNotMatch(SUBMIT_ENQUIRY_RPC_ARGS.join(","), /p_business_id|p_status|p_owner/);
   });
 
+  it("reads long message, lead and activity histories beyond a provider page", async () => {
+    const counts: Record<string, number> = {
+      enquiry_messages: 501,
+      leads: 201,
+      enquiry_activity: 125,
+    };
+    const ranges: Record<string, string[]> = {};
+    const client = {
+      from(table: string) {
+        const query = {
+          select() { return query; },
+          eq() { return query; },
+          in() { return query; },
+          order() { return query; },
+          range(from: number, to: number) {
+            (ranges[table] ??= []).push(`${from}-${to}`);
+            const count = counts[table] ?? 0;
+            const data = Array.from({ length: Math.max(0, Math.min(to - from + 1, count - from)) }, (_, index) => ({
+              id: `${table}-${from + index}`,
+              enquiry_id: ENQ_1,
+              subject_id: ENQ_1,
+            }));
+            return Promise.resolve({ data, error: null, count });
+          },
+        };
+        return query;
+      },
+    };
+    const store = asEnquiryStore(client as never);
+    const [messages, leads, activity] = await Promise.all([
+      store.listMessages(BIZ_A, [ENQ_1]),
+      store.listLeads(BIZ_A, [ENQ_1]),
+      store.listActivity(BIZ_A, [ENQ_1]),
+    ]);
+    assert.equal((messages.data as unknown[]).length, 501);
+    assert.equal((leads.data as unknown[]).length, 201);
+    assert.equal((activity.data as unknown[]).length, 125);
+    assert.deepEqual(ranges.enquiry_messages, ["0-499", "500-999"]);
+    assert.deepEqual(ranges.leads, ["0-199", "200-399"]);
+    assert.deepEqual(ranges.enquiry_activity, ["0-499"]);
+  });
+
   it("routes each operation to the function that enforces it", async () => {
     const calls: { label: string; args: unknown }[] = [];
     const client = {
       from(table: string) {
-        return {
+        const query = {
           select() {
-            return {
-              eq(column: string, value: string) {
-                return {
-                  order() {
-                    return {
-                      limit(size: number) {
-                        calls.push({
-                          label: `${table}:${column}=${value}:limit=${size}`,
-                          args: null,
-                        });
-                        return { data: [], error: null };
-                      },
-                    };
-                  },
-                };
-              },
-            };
+            return query;
+          },
+          eq(column: string, value: string) {
+            calls.push({ label: `${table}:${column}=${value}`, args: null });
+            return query;
+          },
+          order() {
+            return query;
+          },
+          in() {
+            return query;
+          },
+          range(from: number, to: number) {
+            calls.push({ label: `${table}:range=${from}-${to}`, args: null });
+            return { data: [], error: null, count: 0 };
+          },
+          then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
+            return Promise.resolve({ data: [], error: null, count: 0 }).then(resolve, reject);
           },
         };
+        return query;
       },
       async rpc(name: string, args: Record<string, unknown>) {
         calls.push({ label: name, args });
@@ -1572,7 +1809,7 @@ describe("enquiry client adapter", () => {
     };
 
     const store = asEnquiryStore(client as never);
-    await store.listEnquiries(BIZ_A);
+    await store.listEnquiries(BIZ_A, { page: 1, pageSize: 50, status: null });
     await store.reply(ENQ_1, "A reply.");
     await store.setEnquiryStatus(ENQ_1, "closed");
     await store.setLeadStatus(LEAD_1, "converted");
@@ -1587,11 +1824,12 @@ describe("enquiry client adapter", () => {
       source: "public_form",
     });
 
-    assert.equal(calls[0]?.label, `enquiries:business_id=${BIZ_A}:limit=200`);
-    assert.deepEqual(calls[1]?.args, { p_enquiry_id: ENQ_1, p_body: "A reply." });
-    assert.deepEqual(calls[2]?.args, { p_enquiry_id: ENQ_1, p_status: "closed" });
-    assert.deepEqual(calls[3]?.args, { p_lead_id: LEAD_1, p_status: "converted" });
-    assert.deepEqual(calls[4]?.args, {
+    assert.equal(calls[0]?.label, `enquiries:business_id=${BIZ_A}`);
+    assert.equal(calls[1]?.label, "enquiries:range=0-49");
+    assert.deepEqual(calls[2]?.args, { p_enquiry_id: ENQ_1, p_body: "A reply." });
+    assert.deepEqual(calls[3]?.args, { p_enquiry_id: ENQ_1, p_status: "closed" });
+    assert.deepEqual(calls[4]?.args, { p_lead_id: LEAD_1, p_status: "converted" });
+    assert.deepEqual(calls[5]?.args, {
       p_business_handle: "bloom-boutique",
       p_subject: "Price",
       p_message: "How much?",
@@ -1846,7 +2084,7 @@ describe("enquiry screens", () => {
 
   it("reads the pipeline and writes through the documented endpoints", () => {
     const source = readSource(PANEL);
-    assert.match(source, /fetch\(`\/api\/businesses\/\$\{businessId\}\/enquiries`/);
+    assert.match(source, /fetch\(`\/api\/businesses\/\$\{businessId\}\/enquiries\?\$\{query\}`/);
     assert.match(source, /fetch\(`\/api\/enquiries\/\$\{thread\.enquiry\.id\}\/reply`/);
     assert.match(source, /method: "POST"/);
     assert.match(source, /fetch\(`\/api\/enquiries\/\$\{enquiry\.id\}\/status`/);
@@ -1856,13 +2094,25 @@ describe("enquiry screens", () => {
     assert.match(source, /cache: "no-store"/);
   });
 
+  it("pages and filters on the server without calling a partial list complete", () => {
+    const source = readSource(PANEL);
+    assert.match(source, /URLSearchParams\(\{ page: String\(page\), pageSize: "50" \}\)/);
+    assert.match(source, /query\.set\("status", targetFilter\)/);
+    assert.match(source, /aria-label="Enquiry pages"/);
+    assert.match(source, /Showing \$\{\(state\.page - 1\) \* state\.pageSize \+ 1\}/);
+    assert.match(source, /Lead pipeline — this page/);
+    assert.match(source, /All \{thread\.messages\.length\} message/);
+    assert.match(source, /Activity — full history/);
+    assert.doesNotMatch(source, /state\.threads\.filter\(\(thread\) => thread\.enquiry\.status === filter\)/);
+  });
+
   it("shows loading, empty, error and success states", () => {
     const source = readSource(PANEL);
     assert.match(source, /status: "loading"/);
     assert.match(source, /status: "unavailable"/);
     assert.match(source, /aria-busy="true"/);
     assert.match(source, /No enquiries yet/);
-    assert.match(source, /Nothing in this stage/);
+    assert.match(source, /No enquiries on this page/);
     assert.match(source, /role="alert"/);
     assert.match(source, /role="status"/);
     assert.match(source, /Try again/);

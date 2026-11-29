@@ -39,14 +39,14 @@ function Notice({
   return (
     <Card className="p-6 max-w-2xl">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] flex items-center justify-center shrink-0">
-          <Database size={18} className="text-[#4F46E5]" />
+        <div className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center shrink-0">
+          <Database size={18} className="text-accent-text" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-base font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif]">
+          <h2 className="text-base font-bold text-foreground-primary font-display">
             {title}
           </h2>
-          <p className="text-sm text-slate-600 mt-1.5">{body}</p>
+          <p className="text-sm text-foreground-secondary mt-1.5">{body}</p>
           {action && (
             <div className="mt-4">
               <Button variant={action.variant ?? "primary"} onClick={action.onClick}>
@@ -118,7 +118,7 @@ export function LiveEnquiriesSection({ onBack }: { onBack: () => void }) {
         <Database size={11} className="mr-1" />
         Stored in Postgres
       </Badge>
-      <span className="text-[11px] text-slate-500">
+      <span className="text-[11px] text-foreground-muted">
         These rows are written by the API, not by this browser.
       </span>
     </div>
@@ -158,9 +158,9 @@ export function LiveEnquiriesSection({ onBack }: { onBack: () => void }) {
       <div className="px-4 py-5 space-y-4">
         {header}
         <Card className="p-6" aria-busy="true">
-          <p className="text-sm text-slate-500">Loading your businesses…</p>
+          <p className="text-sm text-foreground-muted">Loading your businesses…</p>
           <div className="mt-4 space-y-3" aria-hidden="true">
-            <div className="h-20 w-full rounded-xl bg-slate-100 animate-pulse" />
+            <div className="h-20 w-full rounded-xl bg-surface-raised animate-pulse" />
           </div>
         </Card>
       </div>
@@ -212,8 +212,8 @@ export function LiveEnquiriesSection({ onBack }: { onBack: () => void }) {
               className={cn(
                 "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
                 selected?.id === business.id
-                  ? "border-[#4F46E5] bg-[#EEF2FF] text-[#4F46E5]"
-                  : "border-[#E2E8F0] bg-white text-slate-600 hover:border-[#CBD5E1]",
+                  ? "border-accent bg-accent-soft text-accent-text"
+                  : "border-border bg-surface text-foreground-secondary hover:border-border-strong",
               )}
             >
               {business.name}

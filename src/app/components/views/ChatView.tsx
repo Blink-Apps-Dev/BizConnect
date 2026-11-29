@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   Search,
   Send,
@@ -17,13 +23,12 @@ import {
   Paperclip,
   Calendar,
   MessageCircle,
-  Mic,
   ArrowLeft,
 } from "lucide-react";
 import { CHATS, CALL_HISTORY } from "@/app/data/mockData";
 import { useApp } from "@/app/context/AppContext";
 import { cn } from "@/lib/utils";
-import { Avatar, Button, Modal } from "@/components/ui";
+import { Avatar, Badge, Button, Modal } from "@/components/ui";
 
 type CalendarEvent = {
   id: string;
@@ -37,11 +42,89 @@ type CalendarEvent = {
 type Reminder = { id: string; text: string; dueDate: string; done: boolean };
 type Note = { id: string; text: string; createdAt: string };
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+function localDateKey(date = new Date()) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function useDialogFocus({
+  isOpen,
+  onClose,
+  panelRef,
+  initialFocusRef,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  panelRef: RefObject<HTMLElement | null>;
+  initialFocusRef?: RefObject<HTMLElement | null>;
+}) {
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const initialFocus =
+      initialFocusRef?.current ??
+      panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
+      panelRef.current;
+    initialFocus?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (returnFocusRef.current?.isConnected) {
+        returnFocusRef.current.focus();
+      }
+    };
+  }, [initialFocusRef, isOpen, onClose, panelRef]);
+}
+
 const TAG_PRESETS: { label: string; color: string }[] = [
-  { label: "Store Holiday", color: "bg-[#FEE2E2] text-[#DC2626]" },
-  { label: "Flash Sale", color: "bg-[#FEF3C7] text-[#D97706]" },
-  { label: "Client Meeting", color: "bg-[#DBEAFE] text-[#2563EB]" },
-  { label: "Product Launch", color: "bg-[#D1FAE5] text-[#059669]" },
+  { label: "Store Holiday", color: "bg-danger-soft text-danger-text" },
+  { label: "Flash Sale", color: "bg-warning-soft text-warning-text" },
+  { label: "Client Meeting", color: "bg-info-soft text-info-text" },
+  { label: "Product Launch", color: "bg-success-soft text-success-text" },
 ];
 
 const BOT_RESPONSES: Record<string, string> = {
@@ -72,14 +155,16 @@ export function ChatView() {
   const [search, setSearch] = useState("");
   const [callActive, setCallActive] = useState<{ name: string; type: "voice" | "video" } | null>(null);
   const [callTime, setCallTime] = useState(0);
-  const [callMuted, setCallMuted] = useState(false);
+  const [callPaused, setCallPaused] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"calendar" | "reminders" | "notes" | null>(null);
+  const [isDesktopLayout, setIsDesktopLayout] = useState(false);
 
   const [events, setEvents] = useState<CalendarEvent[]>([
-    { id: "ev1", title: "Flash Sale Start", date: "2026-09-20", time: "09:00", tag: "Flash Sale", tagColor: "bg-[#FEF3C7] text-[#D97706]" },
-    { id: "ev2", title: "Client: UrbanCart", date: "2026-09-22", time: "14:00", tag: "Client Meeting", tagColor: "bg-[#DBEAFE] text-[#2563EB]" },
+    { id: "ev1", title: "Flash Sale Start", date: "2026-09-20", time: "09:00", tag: "Flash Sale", tagColor: "bg-warning-soft text-warning-text" },
+    { id: "ev2", title: "Client: UrbanCart", date: "2026-09-22", time: "14:00", tag: "Client Meeting", tagColor: "bg-info-soft text-info-text" },
   ]);
   const [calDate, setCalDate] = useState(new Date());
+  const [selectedCalDay, setSelectedCalDay] = useState(() => new Date().getDate());
   const [evTitle, setEvTitle] = useState("");
   const [evTime, setEvTime] = useState("10:00");
   const [evTag, setEvTag] = useState(TAG_PRESETS[0]);
@@ -89,7 +174,7 @@ export function ChatView() {
     { id: "r2", text: "Reply to GlowSkin partnership inquiry", dueDate: "2026-09-21", done: false },
   ]);
   const [remText, setRemText] = useState("");
-  const [remDate, setRemDate] = useState("2026-09-20");
+  const [remDate, setRemDate] = useState(() => localDateKey());
 
   const [notes, setNotes] = useState<Note[]>([
     { id: "n1", text: "UrbanCart wants bulk order — 50 units. Follow up Monday.", createdAt: "2h ago" },
@@ -105,8 +190,36 @@ export function ChatView() {
   ]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const callDialogRef = useRef<HTMLDivElement>(null);
+  const plannerDialogRef = useRef<HTMLDivElement>(null);
+  const plannerCloseButtonRef = useRef<HTMLButtonElement>(null);
   const selected = CHATS.find((c) => c.id === selectedId);
   const thread = selectedId ? threads[selectedId] ?? [] : [];
+  const filteredChats = CHATS.filter(
+    (c) =>
+      c.name.toLowerCase().includes(search.toLowerCase()) ||
+      c.lastMessage.toLowerCase().includes(search.toLowerCase())
+  );
+  const callOpen = callActive !== null;
+  const plannerIsMobileDialog = drawerTab !== null && !isDesktopLayout;
+
+  const closeCall = useCallback(() => {
+    setCallActive(null);
+    setCallPaused(false);
+  }, []);
+  const closePlanner = useCallback(() => setDrawerTab(null), []);
+
+  useDialogFocus({
+    isOpen: callOpen,
+    onClose: closeCall,
+    panelRef: callDialogRef,
+  });
+  useDialogFocus({
+    isOpen: plannerIsMobileDialog,
+    onClose: closePlanner,
+    panelRef: plannerDialogRef,
+    initialFocusRef: plannerCloseButtonRef,
+  });
 
   const year = calDate.getFullYear();
   const month = calDate.getMonth();
@@ -122,6 +235,52 @@ export function ChatView() {
     return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 
+  const safeSelectedCalDay = Math.min(selectedCalDay, daysInMonth);
+  const selectedEventDayKey = dateKey(safeSelectedCalDay);
+  const selectedEventDayLabel = new Date(year, month, safeSelectedCalDay).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+  });
+  const selectedDayEvents = events
+    .filter((event) => event.date === selectedEventDayKey)
+    .sort((a, b) => a.time.localeCompare(b.time));
+
+  function changeMonth(delta: number) {
+    const next = new Date(year, month + delta, 1);
+    const nextDays = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+    setCalDate(next);
+    setSelectedCalDay((day) => Math.min(day, nextDays));
+  }
+
+  function addCalendarEvent() {
+    const title = evTitle.trim();
+    if (!title) return;
+    setEvents((prev) => [
+      ...prev,
+      {
+        id: `ev${Date.now()}`,
+        title,
+        date: selectedEventDayKey,
+        time: evTime,
+        tag: evTag.label,
+        tagColor: evTag.color,
+      },
+    ]);
+    setEvTitle("");
+  }
+
+  useEffect(() => {
+    setDraft("");
+  }, [selectedId]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)");
+    const syncLayout = () => setIsDesktopLayout(media.matches);
+    syncLayout();
+    media.addEventListener("change", syncLayout);
+    return () => media.removeEventListener("change", syncLayout);
+  }, []);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [thread.length]);
@@ -129,9 +288,14 @@ export function ChatView() {
   useEffect(() => {
     if (!callActive) return;
     setCallTime(0);
+    setCallPaused(false);
+  }, [callActive?.name, callActive?.type]);
+
+  useEffect(() => {
+    if (!callActive || callPaused) return;
     const iv = setInterval(() => setCallTime((t) => t + 1), 1000);
     return () => clearInterval(iv);
-  }, [callActive]);
+  }, [callActive, callPaused]);
 
   function send() {
     if (!draft.trim() || !selectedId) return;
@@ -156,47 +320,54 @@ export function ChatView() {
   }
 
   return (
-    <div className="relative flex h-[calc(100dvh-3.5rem)] lg:h-screen overflow-hidden min-w-0">
+    <div className="relative flex h-[calc(100dvh-3.5rem-4rem-env(safe-area-inset-bottom))] lg:h-screen overflow-hidden min-w-0">
       {/* Left pane — chat list. On phones it is the whole screen until a chat opens. */}
       <div
         className={cn(
-          "w-full lg:w-72 xl:w-80 border-r border-slate-200 bg-white flex-col shrink-0 min-w-0",
+          "w-full lg:w-72 xl:w-80 border-r border-border bg-surface flex-col shrink-0 min-w-0",
           selectedId ? "hidden lg:flex" : "flex"
         )}
       >
-        <div className="p-3 border-b border-slate-100">
+        <div className="p-3 border-b border-border-subtle">
           <div className="relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search chats…"
-              className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+              className="w-full pl-9 pr-3 py-2 text-sm bg-surface-raised border border-border rounded-xl text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-50">
-          {CHATS.filter(
-            (c) => c.name.toLowerCase().includes(search.toLowerCase()) || c.lastMessage.toLowerCase().includes(search.toLowerCase())
-          ).map((c) => (
+        <div className="flex-1 overflow-y-auto divide-y divide-border-subtle">
+          {filteredChats.length === 0 && (
+            <div className="px-4 py-10 text-center" role="status">
+              <p className="text-sm font-medium text-foreground-primary">No chats found</p>
+              <p className="mt-1 text-xs text-foreground-muted">Try a different name or message.</p>
+            </div>
+          )}
+          {filteredChats.map((c) => (
             <button
               key={c.id}
-              onClick={() => setSelectedId(c.id)}
+              onClick={() => {
+                setDraft("");
+                setSelectedId(c.id);
+              }}
               className={cn(
-                "w-full flex items-center gap-3 px-3.5 py-3 hover:bg-slate-50 transition-colors text-left",
-                selectedId === c.id && "bg-[#EEF2FF]/60"
+                "w-full flex items-center gap-3 px-3.5 py-3 hover:bg-surface-raised transition-colors text-left",
+                selectedId === c.id && "bg-accent-soft/60"
               )}
             >
               <Avatar name={c.name} src={c.avatar} size="sm" online={c.online} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-[#0F172A] truncate">{c.name}</p>
-                  <span className="text-[10px] text-slate-400 shrink-0 ml-2">{c.lastTime}</span>
+                  <p className="text-sm font-medium text-foreground-primary truncate">{c.name}</p>
+                  <span className="text-[10px] text-foreground-muted shrink-0 ml-2">{c.lastTime}</span>
                 </div>
-                <p className="text-xs text-slate-500 truncate mt-0.5">{c.lastMessage}</p>
+                <p className="text-xs text-foreground-muted truncate mt-0.5">{c.lastMessage}</p>
               </div>
               {c.unread > 0 && (
-                <span className="shrink-0 w-5 h-5 rounded-full bg-[#4F46E5] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="shrink-0 w-5 h-5 rounded-full bg-accent text-white text-[10px] font-bold flex items-center justify-center">
                   {c.unread}
                 </span>
               )}
@@ -208,65 +379,77 @@ export function ChatView() {
       {/* Right pane — active thread */}
       <div
         className={cn(
-          "flex-1 flex-col bg-white min-w-0",
+          "flex-1 flex-col bg-surface min-w-0",
           selected ? "flex" : "hidden lg:flex"
         )}
       >
         {selected ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-slate-200 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-border bg-surface">
               <div className="flex items-center gap-2 min-w-0">
                 <button
-                  onClick={() => setSelectedId(null)}
+                  onClick={() => {
+                    setDraft("");
+                    setSelectedId(null);
+                  }}
                   aria-label="Back to chats"
-                  className="lg:hidden p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0"
+                  className="lg:hidden p-1.5 rounded-lg hover:bg-surface-raised text-foreground-muted shrink-0"
                 >
                   <ArrowLeft size={18} />
                 </button>
                 <Avatar name={selected.name} src={selected.avatar} size="sm" online={selected.online} />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#0F172A] truncate">{selected.name}</p>
-                  <p className="text-xs text-slate-500">{selected.online ? "Online" : "Last seen recently"}</p>
+                  <p className="text-sm font-semibold text-foreground-primary truncate">{selected.name}</p>
+                  <p className="text-xs text-foreground-muted truncate">{selected.online ? "Demo presence" : "Sample contact"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 {selected.name === "Bloom Boutique" && (
                   <button
-                    onClick={() => setAgentOn(!agentOn)}
+                    onClick={() => setAgentOn((value) => !value)}
+                    aria-pressed={agentOn}
                     className={cn(
                       "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all",
-                      agentOn ? "bg-[#EEF2FF] text-[#4F46E5]" : "bg-slate-100 text-slate-500"
+                      agentOn ? "bg-accent-soft text-accent-text" : "bg-surface-raised text-foreground-muted"
                     )}
                   >
                     <Bot size={14} />
-                    {agentOn ? "AI Agent On" : "Agent Off"}
+                    {agentOn ? "Rule-based replies on" : "Rule-based replies off"}
                   </button>
                 )}
-                <button onClick={() => setCallActive({ name: selected.name, type: "voice" })} aria-label="Start demo voice call" className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition-colors">
+                <button onClick={() => setCallActive({ name: selected.name, type: "voice" })} aria-label="Start demo call timer" className="p-2 rounded-xl hover:bg-surface-raised text-foreground-muted transition-colors">
                   <Phone size={16} />
                 </button>
-                <button onClick={() => setCallActive({ name: selected.name, type: "video" })} aria-label="Start demo video call" className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition-colors">
+                <button onClick={() => setCallActive({ name: selected.name, type: "video" })} aria-label="Start demo call timer" className="p-2 rounded-xl hover:bg-surface-raised text-foreground-muted transition-colors">
                   <Video size={16} />
                 </button>
-                <button onClick={() => setEscrowOpen(true)} aria-label="Open protected payment preview" className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-xl bg-[#ECFDF5] text-[#059669] text-xs font-semibold hover:bg-[#D1FAE5] transition-colors">
+                <button onClick={() => setEscrowOpen(true)} aria-label="Open payment terms preview" className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-xl bg-surface-raised text-foreground-secondary text-xs font-semibold hover:bg-surface border border-border transition-colors">
                   <Sparkles size={12} />
-                  <span className="hidden sm:inline">Protected Payment</span>
+                  <span className="hidden sm:inline">Payment terms</span>
                 </button>
-                <button onClick={() => setDrawerTab(drawerTab ? null : "calendar")} aria-label="Open calendar, notes and reminders" className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition-colors" title="Calendar, Notes & Reminders">
+                <button
+                  type="button"
+                  onClick={() => setDrawerTab(drawerTab ? null : "calendar")}
+                  aria-label={drawerTab ? "Close session-only planner" : "Open session-only planner"}
+                  aria-expanded={drawerTab !== null}
+                  aria-controls="chat-planner-panel"
+                  className="p-2 rounded-xl hover:bg-surface-raised text-foreground-muted transition-colors"
+                  title="Calendar, notes and reminders — this session only"
+                >
                   <CalendarDays size={16} />
                 </button>
               </div>
             </div>
 
             {/* Messages — single scroll surface */}
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-[#F8FAFC]">
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-surface-raised">
               {thread.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full text-center py-12">
-                  <div className="w-14 h-14 rounded-2xl bg-[#EEF2FF] flex items-center justify-center mb-3">
-                    <Send size={22} className="text-[#4F46E5]" />
+                  <div className="w-14 h-14 rounded-2xl bg-accent-soft flex items-center justify-center mb-3">
+                    <Send size={22} className="text-accent-text" />
                   </div>
-                  <p className="text-sm font-medium text-[#0F172A]">Start the conversation</p>
-                  <p className="text-xs text-slate-500 mt-1">Send a message to {selected.name}</p>
+                  <p className="text-sm font-medium text-foreground-primary">Start the conversation</p>
+                  <p className="text-xs text-foreground-muted mt-1">Send a message to {selected.name}</p>
                 </div>
               )}
               {thread.map((m, i) => (
@@ -275,48 +458,51 @@ export function ChatView() {
                     className={cn(
                       "max-w-[75%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
                       m.from === "you"
-                        ? "bg-[#4F46E5] text-white rounded-br-md"
+                        ? "bg-accent text-white rounded-br-md"
                         : m.from === "bot"
-                          ? "bg-[#F0FDF4] text-[#0F172A] border border-[#D1FAE5] rounded-bl-md"
-                          : "bg-white text-[#0F172A] border border-slate-200 rounded-bl-md shadow-sm"
+                          ? "bg-success-soft text-foreground-primary border border-success-border rounded-bl-md"
+                          : "bg-surface text-foreground-primary border border-border rounded-bl-md shadow-sm"
                     )}
                   >
                     {m.from === "bot" && (
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-[#10B981] mb-1">
-                        <Bot size={10} /> AI Store Agent
+                      <span className="flex items-center gap-1 text-[10px] font-semibold text-success-text mb-1">
+                        <Bot size={10} /> Rule-based demo reply
                       </span>
                     )}
                     <p>{m.text}</p>
-                    <p className={cn("text-[10px] mt-1", m.from === "you" ? "text-white/60" : "text-slate-400")}>{m.time}</p>
+                    <p className={cn("text-[10px] mt-1", m.from === "you" ? "text-white/60" : "text-foreground-muted")}>{m.time}</p>
                   </div>
                 </div>
               ))}
               <div ref={messagesEndRef} />
             </div>
 
-            <div className="px-4 py-3 border-t border-slate-200 bg-white">
+            <div className="px-4 py-3 border-t border-border bg-surface">
               <div className="flex items-center gap-2">
-                <button className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 transition-colors"><Paperclip size={18} /></button>
+                <button type="button" disabled aria-label="Attachments unavailable" title="Attachments are not available in this demo" className="p-2 rounded-xl text-foreground-muted/50 cursor-not-allowed transition-colors"><Paperclip size={18} /></button>
                 <input
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send()}
                   placeholder="Type a message…"
-                  className="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
+                  className="flex-1 px-4 py-2.5 text-sm bg-surface-raised border border-border rounded-xl text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/20"
                 />
-                <button onClick={send} disabled={!draft.trim()} className="p-2.5 rounded-xl bg-[#4F46E5] text-white hover:bg-[#4338CA] transition-colors disabled:opacity-40">
+                <button type="button" onClick={send} disabled={!draft.trim()} aria-label="Send message" className="p-2.5 rounded-xl bg-accent text-white hover:bg-accent-hover transition-colors disabled:opacity-40">
                   <Send size={16} />
                 </button>
               </div>
+              <p className="text-[10px] text-foreground-muted mt-1.5 text-center">
+                Demo conversation — component-local messages are lost when you leave this screen. No external chat network is connected.
+              </p>
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center py-12 bg-[#F8FAFC]">
-            <div className="w-16 h-16 rounded-2xl bg-[#EEF2FF] flex items-center justify-center mb-4">
-              <MessageCircle size={28} className="text-[#4F46E5]" />
+          <div className="flex-1 flex flex-col items-center justify-center text-center py-12 bg-surface-raised">
+            <div className="w-16 h-16 rounded-2xl bg-accent-soft flex items-center justify-center mb-4">
+              <MessageCircle size={28} className="text-accent-text" />
             </div>
-            <p className="text-base font-semibold text-[#0F172A]">Select a conversation</p>
-            <p className="text-sm text-slate-500 mt-1 max-w-xs">Choose from your contacts on the left, or start a new chat</p>
+            <p className="text-base font-semibold text-foreground-primary">Select a conversation</p>
+            <p className="text-sm text-foreground-muted mt-1 max-w-xs">Choose a sample conversation from the list.</p>
           </div>
         )}
       </div>
@@ -325,75 +511,104 @@ export function ChatView() {
       {drawerTab && (
         <>
           <div
-            className="absolute inset-0 z-20 bg-[#0F172A]/30 lg:hidden"
-            onClick={() => setDrawerTab(null)}
+            className="absolute inset-0 z-20 bg-black/35 lg:hidden"
+            onClick={closePlanner}
             aria-hidden="true"
           />
-          <div className="absolute inset-y-0 right-0 z-30 w-[min(20rem,100vw)] border-l border-slate-200 bg-white flex flex-col shadow-2xl lg:static lg:z-auto lg:w-80 lg:shadow-none shrink-0">
-          <div className="flex items-center gap-1 px-3 py-2 border-b border-slate-100">
+          <div
+            ref={plannerDialogRef}
+            id="chat-planner-panel"
+            role={plannerIsMobileDialog ? "dialog" : undefined}
+            aria-modal={plannerIsMobileDialog ? true : undefined}
+            aria-label="Session-only chat planner"
+            tabIndex={-1}
+            className="absolute inset-y-0 right-0 z-30 w-[min(20rem,100vw)] border-l border-border bg-surface flex flex-col shadow-2xl lg:static lg:z-auto lg:w-80 lg:shadow-none shrink-0"
+          >
+          <div className="flex items-center gap-1 px-3 py-2 border-b border-border-subtle">
             {(["calendar", "reminders", "notes"] as const).map((t) => (
-              <button key={t} onClick={() => setDrawerTab(t)} className={cn("flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-all", drawerTab === t ? "bg-[#EEF2FF] text-[#4F46E5]" : "text-slate-500 hover:bg-slate-50")}>
+              <button key={t} type="button" onClick={() => setDrawerTab(t)} className={cn("flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-all", drawerTab === t ? "bg-accent-soft text-accent-text" : "text-foreground-muted hover:bg-surface-raised")}>
                 {t === "calendar" && <Calendar size={13} />}
                 {t === "reminders" && <BellRing size={13} />}
                 {t === "notes" && <StickyNote size={13} />}
                 <span className="capitalize">{t}</span>
               </button>
             ))}
-            <button onClick={() => setDrawerTab(null)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"><X size={14} /></button>
+            <button ref={plannerCloseButtonRef} type="button" onClick={closePlanner} aria-label="Close planner" className="p-1.5 rounded-lg hover:bg-surface-raised text-foreground-muted"><X size={14} /></button>
           </div>
           <div className="flex-1 overflow-y-auto">
             {drawerTab === "calendar" && (
               <div className="p-3">
                 <div className="flex items-center justify-between mb-3">
-                  <button onClick={() => setCalDate(new Date(year, month - 1, 1))} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400">‹</button>
-                  <p className="text-sm font-semibold text-[#0F172A]">{monthLabel}</p>
-                  <button onClick={() => setCalDate(new Date(year, month + 1, 1))} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400">›</button>
+                  <button type="button" onClick={() => changeMonth(-1)} aria-label="Previous month" className="p-1.5 rounded-lg hover:bg-surface-raised text-foreground-muted">‹</button>
+                  <p className="text-sm font-semibold text-foreground-primary">{monthLabel}</p>
+                  <button type="button" onClick={() => changeMonth(1)} aria-label="Next month" className="p-1.5 rounded-lg hover:bg-surface-raised text-foreground-muted">›</button>
                 </div>
-                <div className="grid grid-cols-7 gap-0.5 mb-3">
+                <div className="grid grid-cols-7 gap-0.5 mb-3" role="group" aria-label="Choose an event date">
                   {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-                    <div key={i} className="text-center text-[10px] font-medium text-slate-400 py-1">{d}</div>
+                    <div key={i} className="text-center text-[10px] font-medium text-foreground-muted py-1" aria-hidden="true">{d}</div>
                   ))}
                   {calDays.map((d, i) => {
                     if (d < 0) return <div key={`e${i}`} className="h-8" />;
-                    const dk = dateKey(d);
-                    const evts = events.filter((e) => e.date === dk);
+                    const evts = events.filter((e) => e.date === dateKey(d));
+                    const isSelected = d === safeSelectedCalDay;
                     const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
                     return (
-                      <button key={i} className={cn("h-8 rounded-lg flex flex-col items-center justify-center text-xs transition-all", isToday ? "bg-[#4F46E5] text-white font-bold" : evts.length > 0 ? "bg-[#EEF2FF] text-[#4F46E5] font-medium" : "text-slate-600 hover:bg-slate-50")}>
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setSelectedCalDay(d)}
+                        aria-pressed={isSelected}
+                        className={cn(
+                          "min-h-10 rounded-lg flex flex-col items-center justify-center text-xs transition-colors",
+                          isSelected
+                            ? "bg-accent text-white font-semibold shadow-card"
+                            : evts.length > 0
+                              ? "bg-accent-soft text-accent-text font-medium hover:bg-accent-soft/80"
+                              : "text-foreground-secondary hover:bg-surface-raised",
+                          isToday && !isSelected && "ring-1 ring-accent/50"
+                        )}
+                      >
                         {d}
-                        {evts.length > 0 && !isToday && (
-                          <div className="flex gap-0.5 mt-px">
-                            {evts.slice(0, 2).map((e) => <span key={e.id} className={cn("w-1 h-1 rounded-full", e.tagColor.split(" ")[0])} />)}
-                          </div>
+                        {evts.length > 0 && (
+                          <span className="flex gap-0.5 mt-px" aria-label={`${evts.length} events`}>
+                            {evts.slice(0, 2).map((e) => <span key={e.id} className={cn("w-1 h-1 rounded-full", isSelected ? "bg-white" : e.tagColor.split(" ")[0])} />)}
+                          </span>
                         )}
                       </button>
                     );
                   })}
                 </div>
-                <div className="border-t border-slate-100 pt-2.5 mb-3">
-                  <p className="text-xs font-medium text-slate-500 mb-2">Events</p>
-                  {events.slice(0, 3).map((ev) => (
-                    <div key={ev.id} className="flex items-center gap-2 py-1.5">
-                      <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", ev.tagColor.split(" ")[0])} />
-                      <span className="text-xs text-[#0F172A] truncate flex-1">{ev.title}</span>
-                      <span className="text-[10px] text-slate-400">{ev.time}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="border-t border-slate-100 pt-2.5">
-                  <p className="text-xs font-medium text-slate-500 mb-2">Add event</p>
-                  <input value={evTitle} onChange={(e) => setEvTitle(e.target.value)} placeholder="Event title" className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg mb-2 text-[#0F172A] placeholder:text-slate-400" />
-                  <div className="flex items-center gap-2 mb-2">
-                    <input type="time" value={evTime} onChange={(e) => setEvTime(e.target.value)} className="px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-[#0F172A]" />
+                <div className="border-t border-border-subtle pt-2.5 mb-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs font-medium text-foreground-muted">Events on {selectedEventDayLabel}</p>
+                    <span className="text-[10px] text-foreground-muted">{selectedDayEvents.length}</span>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
+                  {selectedDayEvents.length === 0 ? (
+                    <p className="text-[10px] text-foreground-muted">No events scheduled for this date.</p>
+                  ) : (
+                    selectedDayEvents.map((ev) => (
+                      <div key={ev.id} className="flex items-center gap-2 py-1.5">
+                        <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", ev.tagColor.split(" ")[0])} />
+                        <span className="text-xs text-foreground-primary truncate flex-1">{ev.title}</span>
+                        <span className="text-[10px] text-foreground-muted tabular-nums">{ev.time}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="border-t border-border-subtle pt-2.5">
+                  <p className="text-xs font-medium text-foreground-muted mb-2">Add event on {selectedEventDayLabel}</p>
+                  <label className="sr-only" htmlFor="chat-event-title">Event title</label>
+                  <input id="chat-event-title" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} placeholder="Event title" className="w-full px-3 py-1.5 text-xs border border-border rounded-lg mb-2 text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/20" />
+                  <label className="sr-only" htmlFor="chat-event-time">Event time</label>
+                  <input id="chat-event-time" type="time" value={evTime} onChange={(e) => setEvTime(e.target.value)} className="w-full px-2 py-1.5 text-xs border border-border rounded-lg text-foreground-primary focus:outline-none focus:ring-2 focus:ring-accent/20" />
+                  <div className="flex flex-wrap gap-1.5 mt-2 mb-2" role="group" aria-label="Event category">
                     {TAG_PRESETS.map((t) => (
-                      <button key={t.label} onClick={() => setEvTag(t)} className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all", evTag.label === t.label ? `${t.color} border-current` : "bg-white text-slate-500 border-slate-200")}>
+                      <button key={t.label} type="button" onClick={() => setEvTag(t)} aria-pressed={evTag.label === t.label} className={cn("px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all", evTag.label === t.label ? `${t.color} border-current` : "bg-surface text-foreground-muted border-border hover:bg-surface-raised")}>
                         {t.label}
                       </button>
                     ))}
                   </div>
-                  <button onClick={() => { if (!evTitle.trim()) return; setEvents((prev) => [...prev, { id: `ev${Date.now()}`, title: evTitle.trim(), date: dateKey(calDays.find((d) => d >= 1) ?? 1), time: evTime, tag: evTag.label, tagColor: evTag.color }]); setEvTitle(""); }} className="w-full py-1.5 rounded-lg bg-[#4F46E5] text-white text-xs font-semibold hover:bg-[#4338CA] transition-colors">
+                  <button type="button" onClick={addCalendarEvent} disabled={!evTitle.trim()} className="w-full py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-hover transition-colors disabled:opacity-40 disabled:hover:bg-accent">
                     Add Event
                   </button>
                 </div>
@@ -402,20 +617,20 @@ export function ChatView() {
             {drawerTab === "reminders" && (
               <div className="p-3">
                 <div className="flex items-center gap-2 mb-3">
-                  <input value={remText} onChange={(e) => setRemText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && remText.trim()) { setReminders((prev) => [...prev, { id: `r${Date.now()}`, text: remText.trim(), dueDate: remDate, done: false }]); setRemText(""); } }} placeholder="Add a reminder…" className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg text-[#0F172A] placeholder:text-slate-400" />
-                  <input type="date" value={remDate} onChange={(e) => setRemDate(e.target.value)} className="px-2 py-1.5 text-xs border border-slate-200 rounded-lg text-[#0F172A] w-28" />
+                  <input value={remText} onChange={(e) => setRemText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && remText.trim()) { setReminders((prev) => [...prev, { id: `r${Date.now()}`, text: remText.trim(), dueDate: remDate, done: false }]); setRemText(""); } }} aria-label="Reminder text" placeholder="Add a reminder…" className="flex-1 px-3 py-1.5 text-xs border border-border rounded-lg text-foreground-primary placeholder:text-foreground-muted" />
+                  <input type="date" value={remDate} onChange={(e) => setRemDate(e.target.value)} aria-label="Reminder due date" className="px-2 py-1.5 text-xs border border-border rounded-lg text-foreground-primary w-28" />
                 </div>
                 <div className="space-y-1.5">
                   {reminders.map((r) => (
-                    <div key={r.id} className="flex items-center gap-2 py-2 px-2 rounded-lg hover:bg-slate-50">
-                      <button onClick={() => setReminders((prev) => prev.map((x) => x.id === r.id ? { ...x, done: !x.done } : x))} className={cn("w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-all", r.done ? "bg-[#10B981] border-[#10B981]" : "border-slate-300")}>
+                    <div key={r.id} className="flex items-center gap-2 py-2 px-2 rounded-lg hover:bg-surface-raised">
+                      <button type="button" onClick={() => setReminders((prev) => prev.map((x) => x.id === r.id ? { ...x, done: !x.done } : x))} aria-label={`Mark reminder "${r.text}" as ${r.done ? "not done" : "done"}`} aria-pressed={r.done} className={cn("w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-all", r.done ? "bg-success border-success" : "border-border-strong")}>
                         {r.done && <Check size={10} className="text-white" />}
                       </button>
                       <div className="min-w-0 flex-1">
-                        <p className={cn("text-xs leading-snug", r.done ? "text-slate-400 line-through" : "text-[#0F172A]")}>{r.text}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">Due: {r.dueDate}</p>
+                        <p className={cn("text-xs leading-snug", r.done ? "text-foreground-muted line-through" : "text-foreground-primary")}>{r.text}</p>
+                        <p className="text-[10px] text-foreground-muted mt-0.5">Due: {r.dueDate}</p>
                       </div>
-                      <button onClick={() => setReminders((prev) => prev.filter((x) => x.id !== r.id))} className="p-1 rounded hover:bg-slate-100 text-slate-300"><Trash2 size={11} /></button>
+                      <button type="button" onClick={() => setReminders((prev) => prev.filter((x) => x.id !== r.id))} aria-label={`Delete reminder "${r.text}"`} className="p-1 rounded hover:bg-surface-raised text-border-strong"><Trash2 size={11} /></button>
                     </div>
                   ))}
                 </div>
@@ -423,17 +638,17 @@ export function ChatView() {
             )}
             {drawerTab === "notes" && (
               <div className="p-3">
-                <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Quick client specs, order details…" rows={3} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl resize-none text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#4F46E5]/30 mb-2" />
-                <button onClick={() => { if (!noteText.trim()) return; setNotes((prev) => [{ id: `n${Date.now()}`, text: noteText.trim(), createdAt: "Just now" }, ...prev]); setNoteText(""); }} className="w-full py-1.5 rounded-lg bg-[#4F46E5] text-white text-xs font-semibold hover:bg-[#4338CA] transition-colors mb-3">
+                <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} aria-label="Quick note" placeholder="Quick client specs, order details…" rows={3} className="w-full px-3 py-2 text-xs border border-border rounded-xl resize-none text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-1 focus:ring-accent/30 mb-2" />
+                <button type="button" onClick={() => { if (!noteText.trim()) return; setNotes((prev) => [{ id: `n${Date.now()}`, text: noteText.trim(), createdAt: "Just now" }, ...prev]); setNoteText(""); }} className="w-full py-1.5 rounded-lg bg-accent text-white text-xs font-semibold hover:bg-accent-hover transition-colors mb-3">
                   Save Note
                 </button>
                 <div className="space-y-2">
                   {notes.map((n) => (
-                    <div key={n.id} className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                      <p className="text-xs text-[#0F172A] leading-relaxed">{n.text}</p>
+                    <div key={n.id} className="p-2.5 rounded-lg bg-surface-raised border border-border-subtle">
+                      <p className="text-xs text-foreground-primary leading-relaxed">{n.text}</p>
                       <div className="flex items-center justify-between mt-1.5">
-                        <p className="text-[10px] text-slate-400">{n.createdAt}</p>
-                        <button onClick={() => setNotes((prev) => prev.filter((x) => x.id !== n.id))} className="text-slate-300 hover:text-[#EF4444]"><Trash2 size={10} /></button>
+                        <p className="text-[10px] text-foreground-muted">{n.createdAt}</p>
+                        <button type="button" onClick={() => setNotes((prev) => prev.filter((x) => x.id !== n.id))} aria-label={`Delete note: ${n.text}`} className="text-border-strong hover:text-danger-text"><Trash2 size={10} /></button>
                       </div>
                     </div>
                   ))}
@@ -445,53 +660,93 @@ export function ChatView() {
         </>
       )}
 
-      {/* Call Overlay */}
+      {/* Demo call timer */}
       {callActive && (
-        <div className="fixed inset-0 z-[60] bg-[#0F172A]/80 flex items-center justify-center">
-          <div className="bg-white rounded-3xl p-8 text-center w-80 shadow-2xl">
-            <Avatar name={callActive.name} src={selected?.avatar ?? null} size="lg" ring online />
-            <p className="text-lg font-semibold text-[#0F172A] mt-4">{callActive.name}</p>
-            <p className="text-sm text-slate-500 mt-1">{callActive.type === "video" ? "Video" : "Voice"} Call</p>
-            <p className="text-2xl font-mono text-[#0F172A] mt-3 font-semibold">{formatCallTime(callTime)}</p>
-            <div className="flex items-center justify-center gap-4 mt-6">
-              <button onClick={() => setCallMuted(!callMuted)} className={cn("w-12 h-12 rounded-full flex items-center justify-center transition-colors", callMuted ? "bg-[#FEF2F2] text-[#EF4444]" : "bg-slate-100 text-slate-600")}>
-                {callMuted ? <Mic size={18} /> : <Mic size={18} />}
-              </button>
-              <button onClick={() => setCallActive(null)} className="w-14 h-14 rounded-full bg-[#EF4444] text-white flex items-center justify-center hover:bg-[#DC2626] transition-colors">
-                <Phone size={20} />
-              </button>
-              {callActive.type === "video" && (
-                <button className="w-12 h-12 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"><Video size={18} /></button>
-              )}
+        <div className="fixed inset-0 z-[60] bg-black/78 flex items-center justify-center p-4">
+          <div
+            ref={callDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="demo-call-title"
+            aria-describedby="demo-call-description"
+            tabIndex={-1}
+            className="bg-surface rounded-3xl p-6 text-center w-full max-w-sm shadow-elevated border border-border"
+          >
+            <Avatar name={callActive.name} src={selected?.avatar ?? null} size="lg" />
+            <p id="demo-call-title" className="text-lg font-semibold text-foreground-primary mt-4 font-display">{callActive.name}</p>
+            <p className="text-sm text-foreground-muted mt-1">Demo {callActive.type} timer</p>
+            <p className="text-3xl font-mono text-foreground-primary mt-4 font-semibold tabular-nums">{formatCallTime(callTime)}</p>
+            <p id="demo-call-description" className="text-xs text-foreground-muted mt-3 leading-relaxed">
+              No microphone, camera, network connection or call service is used.
+              This is a local timer included to demonstrate the call layout.
+            </p>
+            <div className="flex items-center justify-center gap-3 mt-6">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setCallPaused((paused) => !paused)}
+                aria-pressed={callPaused}
+              >
+                {callPaused ? "Resume timer" : "Pause timer"}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={closeCall}
+              >
+                End demo
+              </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Escrow Modal */}
+      {/* Payment terms preview */}
       <Modal isOpen={escrowOpen} onClose={() => setEscrowOpen(false)} className="max-w-md">
         <div className="p-6">
-          <h3 className="text-lg font-bold text-[#0F172A] font-['Plus_Jakarta_Sans',sans-serif] mb-4">Protected Payment</h3>
-          <p className="text-xs text-slate-500 mb-4">Secure milestone-based payment for your project</p>
-          <div className="space-y-3 mb-4">
-            <input value={escrowClient} onChange={(e) => setEscrowClient(e.target.value)} placeholder="Client / buyer name" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400" />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-foreground-primary font-display">Payment terms preview</h3>
+              <p className="text-xs text-foreground-muted mt-1">
+                This is a layout preview only. No payment provider, escrow service,
+                invoice or contract is connected or created.
+              </p>
+            </div>
+            <Badge variant="outline">Not live</Badge>
           </div>
-          <p className="text-xs font-medium text-slate-500 mb-2">Milestones</p>
+
+          <label htmlFor="escrow-client" className="sr-only">Client or buyer name</label>
+          <input id="escrow-client" value={escrowClient} onChange={(e) => setEscrowClient(e.target.value)} placeholder="Client / buyer name" className="mt-4 w-full px-3 py-2 text-sm border border-border rounded-xl text-foreground-primary placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-accent/20" />
+          <p className="text-xs font-medium text-foreground-muted mb-2 mt-4">Sample milestones</p>
           <div className="space-y-2 mb-4">
             {escrowMilestones.map((m, i) => (
               <div key={i} className="flex items-center gap-2">
-                <button onClick={() => setEscrowMilestones((prev) => prev.map((x, j) => j === i ? { ...x, done: !x.done } : x))} className={cn("w-4 h-4 rounded border-2 flex items-center justify-center shrink-0", m.done ? "bg-[#10B981] border-[#10B981]" : "border-slate-300")}>
+                <button
+                  type="button"
+                  onClick={() => setEscrowMilestones((prev) => prev.map((x, j) => j === i ? { ...x, done: !x.done } : x))}
+                  aria-pressed={m.done}
+                  aria-label={`Mark milestone ${i + 1} ${m.done ? "complete" : "incomplete"}`}
+                  className={cn("w-4 h-4 rounded border-2 flex items-center justify-center shrink-0", m.done ? "bg-success border-success" : "border-border-strong")}
+                >
                   {m.done && <Check size={9} className="text-white" />}
                 </button>
-                <input value={m.title} onChange={(e) => setEscrowMilestones((prev) => prev.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} className="flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg text-[#0F172A]" />
-                <input value={m.amount} onChange={(e) => setEscrowMilestones((prev) => prev.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} placeholder="₹" className="w-20 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg text-[#0F172A] text-right" />
+                <input value={m.title} onChange={(e) => setEscrowMilestones((prev) => prev.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} aria-label={`Milestone ${i + 1} name`} className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-border rounded-lg text-foreground-primary focus:outline-none focus:ring-2 focus:ring-accent/20" />
+                <input value={m.amount} onChange={(e) => setEscrowMilestones((prev) => prev.map((x, j) => j === i ? { ...x, amount: e.target.value } : x))} inputMode="numeric" aria-label={`Milestone ${i + 1} amount`} placeholder="₹" className="w-20 px-2.5 py-1.5 text-xs border border-border rounded-lg text-foreground-primary text-right focus:outline-none focus:ring-2 focus:ring-accent/20" />
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="primary" className="flex-1" onClick={() => setEscrowOpen(false)} disabled={!escrowClient.trim()}>Issue Contract</Button>
-            <Button variant="secondary" onClick={() => setEscrowOpen(false)}>Cancel</Button>
-          </div>
+          <p className="text-[10px] text-foreground-muted mb-3">
+            Milestones you edit here are temporary interface state and disappear when
+            this screen reloads.
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            className="w-full"
+            onClick={() => setEscrowOpen(false)}
+          >
+            Close preview
+          </Button>
         </div>
       </Modal>
     </div>

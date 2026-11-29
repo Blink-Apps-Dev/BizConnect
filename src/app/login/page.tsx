@@ -34,33 +34,33 @@ export default async function LoginPage({
   const authMode = parseAuthMode(process.env.AUTH_MODE);
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#F8FAFC] px-4 py-10">
+    <main className="min-h-screen flex items-center justify-center bg-surface-raised px-4 py-10">
       <div className="w-full max-w-md">
         <div className="flex items-center gap-2.5 justify-center mb-6">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#7C3AED] flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center shadow-card">
             <span className="text-white font-bold text-sm tracking-tight">B</span>
           </div>
-          <span className="font-['Plus_Jakarta_Sans',sans-serif] text-[17px] font-bold text-[#0F172A] tracking-[-0.01em]">
+          <span className="font-display text-[17px] font-bold text-foreground-primary tracking-[-0.01em]">
             BizConnect
           </span>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-card">
           {authMode === "supabase" ? (
             <LoginForm next={next} />
           ) : (
             <div>
-              <h1 className="text-xl font-bold text-[#0F172A] tracking-tight">
+              <h1 className="text-xl font-bold text-foreground-primary tracking-tight">
                 Demo mode is active
               </h1>
-              <p className="text-sm text-[#64748B] mt-2">
+              <p className="text-sm text-foreground-muted mt-2">
                 This deployment runs with{" "}
-                <code className="text-xs bg-slate-100 rounded px-1 py-0.5">AUTH_MODE=local</code>,
+                <code className="text-xs bg-surface-raised rounded px-1 py-0.5">AUTH_MODE=local</code>,
                 so no account is required and no sign-in is performed.
               </p>
               <Link
                 href="/"
-                className="inline-block mt-5 rounded-xl bg-[#4F46E5] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA] transition-colors"
+                className="inline-block mt-5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover transition-colors"
               >
                 Open the demo
               </Link>
@@ -68,7 +68,7 @@ export default async function LoginPage({
           )}
         </div>
 
-        <p className="text-center text-xs text-slate-400 mt-5">
+        <p className="text-center text-xs text-foreground-muted mt-5">
           {authMode === "supabase" ? (
             <>
               Your sign-in session is held in cookies set by the server, not in this

@@ -1,65 +1,107 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Search,
   Bell,
-  Phone,
-  Mic,
+  Check,
+  Search,
   Sparkles,
   X,
-  Check,
-  ArrowUpRight,
-  Video,
-  PhoneIncoming,
-  PhoneMissed,
 } from "lucide-react";
-import { useApp } from "@/app/context/AppContext";
+import { useApp, type ViewId } from "@/app/context/AppContext";
 import { PLANS, PLAN_ORDER, type Tier } from "@/lib/billing/plans";
 import { useWorkspace } from "@/lib/workspace/store";
 import { formatRelative } from "@/lib/domain/format";
 import { PLATFORM_LABELS, type Platform } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
-import { Avatar, Button, Modal } from "@/components/ui";
+import { Avatar, Modal } from "@/components/ui";
 
 /* ------------------------------------------------------------------ */
-/* Presentation styles only — prices, limits and features come from    */
-/* the canonical plan ladder in src/lib/billing/plans.ts.              */
+/* Presentation only. Limits and prices are derived from the canonical  */
+/* plan ladder; availability statements describe the current local demo. */
 /* ------------------------------------------------------------------ */
 
-const PLAN_STYLES: Record<
+const PLAN_DISPLAY: Record<
   Tier,
-  { color: string; border: string; badge: string }
+  { status: string; statusTone: string; note: string }
 > = {
   free: {
-    color: "from-slate-100 to-slate-50",
-    border: "border-slate-200",
-    badge: "bg-slate-200 text-slate-700",
+    status: "Available in demo",
+    statusTone: "border-success-border bg-success-soft text-success-text",
+    note: "All core workspace surfaces and its enforced quotas are active.",
   },
   pro: {
-    color: "from-[#EEF2FF] to-[#E0E7FF]",
-    border: "border-[#4F46E5]/30",
-    badge: "bg-[#4F46E5] text-white",
+    status: "Local entitlement demo",
+    statusTone: "border-accent/30 bg-accent-soft text-accent-text",
+    note: "Raises the same local limits and unlocks the model switcher.",
   },
   premium: {
-    color: "from-[#F5F3FF] to-[#EDE9FE]",
-    border: "border-[#7C3AED]/30",
-    badge: "bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] text-white",
+    status: "Preview entitlements",
+    statusTone: "border-warning-border bg-warning-soft text-warning-text",
+    note: "Some advertised capabilities remain architecture-only and are labelled below.",
   },
 };
 
-/* ------------------------------------------------------------------ */
-/* Header                                                              */
-/* ------------------------------------------------------------------ */
+const SEARCH_CONTEXT: Partial<
+  Record<ViewId, { label: string; placeholder: string; description: string }>
+> = {
+  feed: {
+    label: "Search the business feed",
+    placeholder: "Search posts, authors or hashtags…",
+    description: "Filters feed posts by caption, author or hashtag.",
+  },
+  marketplace: {
+    label: "Search Marketplace",
+    placeholder: "Search Marketplace items or tags…",
+    description: "Filters Marketplace items by name, description or tag.",
+  },
+  leads: {
+    label: "Search leads",
+    placeholder: "Search leads, contacts or notes…",
+    description:
+      "Filters leads when the Leads screen's own search field is empty.",
+  },
+  knowledge: {
+    label: "Search Knowledge",
+    placeholder: "Search products, services or policies…",
+    description:
+      "Filters Knowledge records when the Knowledge screen's own search field is empty.",
+  },
+};
+
+function featureLabel(
+  feature: "modelSwitcher" | "subAgents" | "autoResponder" | "advancedAnalytics" | "multiBusiness",
+  enabled: boolean
+): { label: string; tone: string } {
+  if (feature === "modelSwitcher")
+    return enabled
+      ? { label: "Model switcher · Included", tone: "text-success-text" }
+      : { label: "Model switcher · Upgrade in demo", tone: "text-foreground-faint" };
+  if (feature === "autoResponder")
+    return enabled
+      ? { label: "Auto-responder · Beta", tone: "text-warning-text" }
+      : { label: "Auto-responder · Not available", tone: "text-foreground-faint" };
+  if (feature === "subAgents")
+    return enabled
+      ? { label: "Sub-agent preview · Limited", tone: "text-warning-text" }
+      : { label: "Sub-agent preview · Not available", tone: "text-foreground-faint" };
+  if (feature === "advancedAnalytics")
+    return enabled
+      ? { label: "Advanced analytics · Not built", tone: "text-warning-text" }
+      : { label: "Advanced analytics · Not available", tone: "text-foreground-faint" };
+  return enabled
+    ? { label: "Multi-business · Not built", tone: "text-warning-text" }
+    : { label: "Multi-business · Not available", tone: "text-foreground-faint" };
+}
 
 export function Header() {
   const {
     searchQuery,
     setSearchQuery,
-    callHistory,
     tier,
     setTier,
     plan,
+    activeView,
     setActiveView,
   } = useApp();
 
@@ -76,12 +118,16 @@ export function Header() {
   } = useWorkspace();
 
   const [notifOpen, setNotifOpen] = useState(false);
-  const [callsOpen, setCallsOpen] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
-  const callsRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = unreadNotifications;
+  const searchContext = SEARCH_CONTEXT[activeView];
+  const searchAvailable = Boolean(searchContext);
+
+  useEffect(() => {
+    if (!searchAvailable && searchQuery) setSearchQuery("");
+  }, [activeView, searchAvailable, searchQuery, setSearchQuery]);
 
   const openNotification = (id: string) => {
     const notification = notifications.find((row) => row.id === id);
@@ -103,319 +149,334 @@ export function Header() {
     }
   };
 
-  /* Close dropdowns on outside click */
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node))
-        setNotifOpen(false);
-      if (callsRef.current && !callsRef.current.contains(e.target as Node))
-        setCallsOpen(false);
+    if (!notifOpen) return;
+    const onPointer = (event: PointerEvent) => {
+      if (notifRef.current?.contains(event.target as Node)) return;
+      setNotifOpen(false);
     };
-    if (notifOpen || callsOpen) {
-      document.addEventListener("mousedown", handler);
-      return () => document.removeEventListener("mousedown", handler);
-    }
-  }, [notifOpen, callsOpen]);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setNotifOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [notifOpen]);
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
-        <div className="flex items-center h-14 px-4 gap-3">
-          {/* Search */}
-          <div className="flex-1 min-w-0 max-w-md relative">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/96 backdrop-blur-xl">
+        <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
+          <div className="relative min-w-0 flex-1 max-w-md">
             <Search
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              size={15}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-faint"
             />
             <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search posts, apps, developers…"
-              className="w-full pl-9 pr-10 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30 focus:border-[#4F46E5]/50 transition-all"
+              value={searchAvailable ? searchQuery : ""}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label={searchContext?.label ?? "Search unavailable on this screen"}
+              aria-description={
+                searchContext?.description ?? "This screen has no search."
+              }
+              title={searchAvailable ? undefined : "This screen has no search."}
+              placeholder={searchContext?.placeholder ?? "No search on this screen"}
+              disabled={!searchAvailable}
+              className="h-9 w-full rounded-xl border border-border bg-surface-sunken pl-9 pr-9 text-sm text-foreground-primary placeholder:text-foreground-faint focus:border-accent/50 focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-60"
             />
-            <button
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-slate-100 transition-colors"
-              title="Voice search"
-            >
-              <Mic size={14} className="text-slate-400" />
-            </button>
+            {searchAvailable && searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-foreground-faint transition-colors hover:bg-surface-raised hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {/* Notification bell */}
+          <div className="flex items-center gap-1">
             <div className="relative" ref={notifRef}>
               <button
-                onClick={() => {
-                  setNotifOpen(!notifOpen);
-                  setCallsOpen(false);
-                }}
+                type="button"
+                onClick={() => setNotifOpen((value) => !value)}
+                aria-haspopup="dialog"
+                aria-expanded={notifOpen}
+                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
                 className={cn(
-                  "relative p-2 rounded-xl transition-all duration-150",
+                  "relative rounded-xl p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                   notifOpen
-                    ? "bg-[#EEF2FF] text-[#4F46E5]"
-                    : "hover:bg-slate-50 text-slate-500"
+                    ? "bg-accent-soft text-accent-text"
+                    : "text-foreground-muted hover:bg-surface-raised hover:text-foreground-primary"
                 )}
               >
                 <Bell size={18} />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#EF4444] text-white text-[10px] font-bold flex items-center justify-center">
-                    {unreadCount}
+                  <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
               </button>
+
               {notifOpen && (
-                <div className="fixed inset-x-3 top-[3.75rem] z-50 max-h-[70vh] overflow-hidden bg-white border border-slate-200 rounded-xl shadow-lg md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-80 md:max-h-none">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-                    <p className="text-sm font-semibold text-[#0F172A]">
+                <section
+                  role="dialog"
+                  aria-label="Workspace notifications"
+                  className="fixed inset-x-3 top-[3.75rem] z-50 max-h-[70vh] overflow-hidden rounded-xl border border-border bg-surface shadow-floating md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-80"
+                >
+                  <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                    <p className="text-sm font-semibold text-foreground-primary">
                       Notifications
                     </p>
                     <button
+                      type="button"
                       onClick={() => markAllNotificationsRead()}
-                      className="text-xs text-[#4F46E5] font-medium hover:underline"
+                      className="rounded-lg px-2 py-1 text-xs font-semibold text-accent-text transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
                     >
                       Mark all read
                     </button>
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-50">
-                    {notifications.length === 0 && (
-                      <p className="px-4 py-6 text-center text-xs text-slate-400">
-                        Nothing yet. Notifications appear when something happens in your
-                        workspace — an enquiry, a recorded reply, a lead change.
+
+                  <div className="max-h-[18rem] overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-xs leading-relaxed text-foreground-muted">
+                        Nothing yet. Notifications appear when an enquiry, reply
+                        or lead changes in the workspace.
                       </p>
-                    )}
-                    {notifications.map((n) => {
-                      const conversation = n.conversationId
-                        ? state.conversations.find((c) => c.id === n.conversationId)
-                        : null;
-                      const platform = (conversation?.platform ?? "web") as Platform;
-                      return (
-                        <button
-                          key={n.id}
-                          onClick={() => {
-                            openNotification(n.id);
-                            setNotifOpen(false);
-                          }}
-                          className="w-full flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors text-left"
-                        >
-                          <Avatar
-                            name={conversation?.customer.name ?? state.business.name}
-                            src={conversation?.customer.avatarUrl ?? null}
-                            size="sm"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm text-[#0F172A] leading-snug">
-                              <span className="font-semibold">{n.title}</span>
-                            </p>
-                            {n.detail && (
-                              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                                {n.detail}
+                    ) : (
+                      notifications.map((notification) => {
+                        const conversation = notification.conversationId
+                          ? state.conversations.find(
+                              (row) => row.id === notification.conversationId
+                            )
+                          : null;
+                        const platform = (conversation?.platform ??
+                          "web") as Platform;
+                        return (
+                          <button
+                            key={notification.id}
+                            type="button"
+                            onClick={() => {
+                              openNotification(notification.id);
+                              setNotifOpen(false);
+                            }}
+                            className="flex w-full items-start gap-3 border-b border-border-subtle px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45"
+                          >
+                            <Avatar
+                              name={
+                                conversation?.customer.name ?? state.business.name
+                              }
+                              src={conversation?.customer.avatarUrl ?? null}
+                              size="sm"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm leading-snug font-semibold text-foreground-primary">
+                                {notification.title}
                               </p>
+                              {notification.detail && (
+                                <p className="mt-0.5 truncate text-xs text-foreground-muted">
+                                  {notification.detail}
+                                </p>
+                              )}
+                              <p className="mt-1 text-[10px] text-foreground-faint">
+                                {formatRelative(notification.at)} ·{" "}
+                                {notification.conversationId
+                                  ? PLATFORM_LABELS[platform]
+                                  : notification.leadId
+                                    ? "Lead"
+                                    : "Workspace"}
+                              </p>
+                            </div>
+                            {notification.unread && (
+                              <span
+                                className="mt-2 h-2 w-2 shrink-0 rounded-full bg-accent"
+                                aria-label="Unread"
+                              />
                             )}
-                            <p className="text-[11px] text-slate-400 mt-1">
-                              {formatRelative(n.at)} ·{" "}
-                              {n.conversationId
-                                ? PLATFORM_LABELS[platform]
-                                : n.leadId
-                                  ? "Lead"
-                                  : "Workspace"}
-                            </p>
-                          </div>
-                          {n.unread && (
-                            <span className="mt-2 w-2 h-2 rounded-full bg-[#4F46E5] shrink-0" />
-                          )}
-                        </button>
-                      );
-                    })}
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
+
                   <button
+                    type="button"
                     onClick={() => {
                       setNotifOpen(false);
                       setActiveView("activity");
                     }}
-                    className="w-full px-4 py-2.5 text-sm font-medium text-[#4F46E5] hover:bg-[#EEF2FF] border-t border-slate-100 transition-colors"
+                    className="w-full border-t border-border px-4 py-2.5 text-sm font-semibold text-accent-text transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/45"
                   >
                     View all activity
                   </button>
-                </div>
+                </section>
               )}
             </div>
 
-            {/* Calls drawer */}
-            <div className="relative" ref={callsRef}>
-              <button
-                onClick={() => {
-                  setCallsOpen(!callsOpen);
-                  setNotifOpen(false);
-                }}
-                className={cn(
-                  "p-2 rounded-xl transition-all duration-150",
-                  callsOpen
-                    ? "bg-[#EEF2FF] text-[#4F46E5]"
-                    : "hover:bg-slate-50 text-slate-500"
-                )}
-              >
-                <Phone size={18} />
-              </button>
-              {callsOpen && (
-                <div className="fixed inset-x-3 top-[3.75rem] z-50 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-72">
-                  <div className="px-4 py-3 border-b border-slate-100">
-                    <p className="text-sm font-semibold text-[#0F172A]">
-                      Recent Calls
-                    </p>
-                  </div>
-                  <div className="max-h-60 overflow-y-auto divide-y divide-slate-50">
-                    {callHistory.map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex items-center gap-3 px-4 py-3"
-                      >
-                        <Avatar
-                          name={c.name}
-                          src={c.avatar}
-                          size="sm"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-[#0F172A] truncate">
-                            {c.name}
-                          </p>
-                          <p className="text-xs text-slate-500">{c.when}</p>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {c.missed ? (
-                            <PhoneMissed
-                              size={14}
-                              className="text-[#EF4444]"
-                            />
-                          ) : c.type === "video" ? (
-                            <Video size={14} className="text-slate-400" />
-                          ) : (
-                            <PhoneIncoming
-                              size={14}
-                              className="text-[#10B981]"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Pro badge */}
             <button
+              type="button"
               onClick={() => setPricingOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#4F46E5] to-[#7C3AED] text-white text-xs font-semibold shadow-sm hover:shadow-md transition-shadow"
+              className="hidden items-center gap-1.5 rounded-xl border border-border bg-surface-raised px-2.5 py-1.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-accent/40 hover:text-foreground-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 sm:inline-flex"
             >
-              <Sparkles size={13} />
-              BizConnect {plan.name}
+              <Sparkles size={13} className="text-accent-text" />
+              <span>Demo</span>
+              <span aria-hidden="true">·</span>
+              <span>{plan.name}</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Pricing Modal */}
       <Modal
         isOpen={pricingOpen}
         onClose={() => setPricingOpen(false)}
-        className="max-w-3xl"
+        className="max-w-4xl"
       >
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="font-['Plus_Jakarta_Sans',sans-serif] text-xl font-bold text-[#0F172A]">
-                Choose your plan
-              </h2>
-              <p className="text-sm text-slate-500 mt-1">
-                Unlock the full BizConnect experience
-              </p>
-            </div>
-            <button
-              onClick={() => setPricingOpen(false)}
-              className="p-2 hover:bg-slate-100 rounded-xl transition-colors"
-            >
-              <X size={18} className="text-slate-400" />
-            </button>
+        <div className="p-5 sm:p-6">
+          <div className="mb-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-text">
+              Local demo entitlements
+            </p>
+            <h2 className="mt-1 font-display text-xl font-bold text-foreground-primary">
+              Choose a plan to preview
+            </h2>
+            <p className="mt-1 text-sm text-foreground-muted">
+              Selecting a tier changes local quotas only. Prices are proposed;
+              billing is not connected and no subscription is activated.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid gap-3 lg:grid-cols-3">
             {PLAN_ORDER.map((tierId) => {
-              const t = PLANS[tierId];
-              const styles = PLAN_STYLES[t.id];
-              const current = tier === t.id;
+              const candidate = PLANS[tierId];
+              const display = PLAN_DISPLAY[tierId];
+              const current = tier === tierId;
               return (
-                <div
-                  key={t.id}
+                <section
+                  key={candidate.id}
+                  aria-label={`${candidate.name} plan`}
                   className={cn(
-                    "relative rounded-2xl border p-5 flex flex-col",
-                    `bg-gradient-to-b ${styles.color}`,
-                    styles.border,
-                    t.highlight && "ring-2 ring-[#4F46E5]/30 shadow-lg"
+                    "flex flex-col rounded-2xl border bg-surface-raised p-4",
+                    current
+                      ? "border-accent/45 ring-1 ring-accent/20"
+                      : "border-border"
                   )}
                 >
-                  {t.highlight && (
-                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-[#4F46E5] text-white text-[11px] font-semibold">
-                      Most Popular
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-display text-lg font-bold text-foreground-primary">
+                        {candidate.name}
+                      </p>
+                      <p className="mt-1 text-xs text-foreground-muted">
+                        {candidate.tagline}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "rounded-full border px-2 py-1 text-[10px] font-bold",
+                        display.statusTone
+                      )}
+                    >
+                      {display.status}
                     </span>
-                  )}
-                  <span
-                    className={cn(
-                      "inline-block w-fit px-2.5 py-0.5 rounded-full text-[11px] font-semibold mb-3",
-                      styles.badge
-                    )}
-                  >
-                    {t.name}
-                  </span>
-                  <p className="font-['Plus_Jakarta_Sans',sans-serif] text-3xl font-bold text-[#0F172A]">
-                    {t.priceLabel}
+                  </div>
+
+                  <p className="mt-4 text-2xl font-bold text-foreground-primary">
+                    {candidate.priceLabel}
+                    <span className="ml-1 text-sm font-medium text-foreground-muted">
+                      {candidate.period}
+                    </span>
                   </p>
-                  <p className="text-xs text-slate-500 mb-4">
-                    {t.period}
-                    {t.yearlyLabel && (
-                      <span className="ml-1 text-[#10B981] font-medium">
-                        ({t.yearlyLabel})
-                      </span>
-                    )}
+                  <p className="mt-1 text-[10px] text-foreground-faint">
+                    Proposed price · no payment taken
                   </p>
-                  <ul className="space-y-2 flex-1 mb-4">
-                    {t.highlights.map((f) => (
-                      <li
-                        key={f}
-                        className="flex items-start gap-2 text-sm text-slate-700"
-                      >
-                        <Check
-                          size={14}
-                          className="mt-0.5 shrink-0 text-[#10B981]"
-                        />
-                        {f}
-                      </li>
+
+                  <dl className="mt-4 grid grid-cols-3 gap-2 border-y border-border py-3 text-center">
+                    {[
+                      { label: "AI/day", value: candidate.limits.aiDraftsPerDay },
+                      { label: "Leads", value: candidate.limits.activeLeads },
+                      {
+                        label: "Threads",
+                        value: candidate.limits.conversations,
+                      },
+                    ].map((metric) => (
+                      <div key={metric.label}>
+                        <dt className="text-[9px] uppercase tracking-wide text-foreground-faint">
+                          {metric.label}
+                        </dt>
+                        <dd className="text-sm font-bold text-foreground-primary">
+                          {metric.value.toLocaleString("en-IN")}
+                        </dd>
+                      </div>
                     ))}
+                  </dl>
+
+                  <ul className="mt-3 min-h-24 flex-1 space-y-1.5">
+                    {Object.entries(candidate.features).map(
+                      ([feature, enabled]) => {
+                        const label = featureLabel(
+                          feature as
+                            | "modelSwitcher"
+                            | "subAgents"
+                            | "autoResponder"
+                            | "advancedAnalytics"
+                            | "multiBusiness",
+                          enabled
+                        );
+                        return (
+                          <li
+                            key={feature}
+                            className={cn(
+                              "flex items-start gap-1.5 text-[11px] leading-relaxed",
+                              label.tone
+                            )}
+                          >
+                            {enabled ? (
+                              <Check size={11} className="mt-1 shrink-0" />
+                            ) : (
+                              <X size={11} className="mt-1 shrink-0" />
+                            )}
+                            {label.label}
+                          </li>
+                        );
+                      }
+                    )}
                   </ul>
+
                   <button
+                    type="button"
                     onClick={() => {
                       if (current) return;
-                      setTier(t.id);
+                      setTier(tierId);
                       setPricingOpen(false);
                     }}
                     disabled={current}
                     className={cn(
-                      "w-full py-2.5 rounded-xl text-sm font-semibold transition-all",
+                      "mt-4 w-full rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45",
                       current
-                        ? "bg-white border border-slate-200 text-slate-400 cursor-default"
-                        : t.highlight
-                          ? "bg-[#4F46E5] text-white hover:bg-[#4338CA]"
-                          : "bg-white border border-slate-200 text-[#0F172A] hover:bg-slate-50"
+                        ? "cursor-default border border-border text-foreground-faint"
+                        : "border border-border bg-surface text-foreground-primary hover:border-accent/40 hover:text-accent-text"
                     )}
                   >
-                    {current ? "Current Plan" : `Switch to ${t.name}`}
+                    {current ? "Current demo plan" : `Preview ${candidate.name}`}
                   </button>
-                </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-foreground-faint">
+                    {display.note}
+                  </p>
+                </section>
               );
             })}
           </div>
-          <p className="text-[11px] text-slate-400 mt-4 text-center">
-            Plan changes are saved in this local demo only. No payment is taken
-            and no subscription is activated.
+
+          <p className="mt-4 text-center text-[11px] leading-relaxed text-foreground-muted">
+            Core workspace, Leads, Customers, Knowledge, Activity, Finance and
+            Finance AI are local demo surfaces. External channels, billing and
+            multi-business administration are not connected.
           </p>
         </div>
       </Modal>
